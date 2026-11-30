@@ -40,7 +40,7 @@ import org.mbari.vars.annotation.ui.events.*;
 import org.mbari.vars.annotation.util.Preconditions;
 import org.mbari.vars.annosaurus.sdk.r1.AnnotationService;
 import org.mbari.vars.oni.sdk.r1.ConceptService;
-import org.mbari.vars.annotation.ui.javafx.mediadialog.SelectMediaDialog;
+import org.mbari.vars.annotation.ui.javafx.mediadialog.SelectMediaDialogController;
 import org.mbari.vars.annotation.ui.javafx.shared.ConceptSelectionDialogController;
 import org.mbari.vars.annotation.ui.javafx.shared.DetailsDialog;
 import org.mbari.vars.annotation.ui.javafx.shared.FilteredComboBoxDecorator;
@@ -70,7 +70,7 @@ public class BulkEditorPaneController {
 
     private ConceptSelectionDialogController conceptDialogController;
 
-    private SelectMediaDialog selectMediaDialog;
+    private SelectMediaDialogController selectMediaDialogController;
 
     @FXML
     private ResourceBundle resources;
@@ -145,11 +145,7 @@ public class BulkEditorPaneController {
                 .ofType(ReloadServicesMsg.class)
                 .subscribe(msg -> loadRootConcept(true));
 
-        selectMediaDialog = new SelectMediaDialog(toolBox,
-                toolBox.getI18nBundle());
-        selectMediaDialog.getDialogPane()
-                .getStylesheets()
-                .addAll(toolBox.getStylesheets());
+        selectMediaDialogController = new SelectMediaDialogController(toolBox);
 
         // --- Configure buttons
         initializeButtons();
@@ -487,8 +483,7 @@ public class BulkEditorPaneController {
 
     private void moveAnnotations() {
         final List<Annotation> annosCopy = new ArrayList<>(selectedAnnotations);
-        Optional<Media> opt = selectMediaDialog.showAndWait();
-        selectMediaDialog.clear();
+        Optional<Media> opt = selectMediaDialogController.showAndWait(null);
         //opt.ifPresent(media -> eventBus.send(new MoveAnnotationsCmd(annosCopy, media)));
         opt.ifPresent(media -> eventBus.send(new MoveAnnotationsAndImagesCmd(annosCopy, media)));
     }

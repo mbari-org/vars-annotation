@@ -1,7 +1,9 @@
 // java
 package org.mbari.vars.annotation.ui.javafx.mediadialog;
 
+import io.reactivex.rxjava3.disposables.Disposable;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
@@ -17,8 +19,11 @@ import org.mbari.vars.annotation.ui.util.FXMLUtils;
 import org.mbari.vars.annotation.ui.util.JFXUtilities;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -49,6 +54,14 @@ public class VideoBrowserPaneController {
     private Button clearSequenceFilterButton;
     private ObservableList<String> allVideoSequences = FXCollections.observableArrayList();
 
+    private final Disposable reloadSubscription;
+
+    /**
+     * What is selected in each column of the browser, so it can be restored in a new instance.
+     * Any value can be null.
+     */
+    public record Selection(String cameraId, String videoSequenceName, String videoName, UUID videoReferenceUuid) {}
+
     public VideoBrowserPaneController(UIToolBox toolBox, ResourceBundle uiBundle) {
         this.toolBox = toolBox;
         this.uiBundle = uiBundle;
@@ -57,10 +70,77 @@ public class VideoBrowserPaneController {
         root = new BorderPane(getCenterPane());
         // root.setTop(getTopPane()); // Not used yet
         root.setRight(getMediaPaneController().getRoot());
-        toolBox.getEventBus()
+        reloadSubscription = toolBox.getEventBus()
                 .toObserverable()
                 .ofType(ReloadServicesMsg.class)
                 .subscribe(msg -> loadCameraIds());
+    }
+
+    /**
+     * Stops listening to the event bus. Call this when the UI is no longer used, otherwise the
+     * event bus keeps this instance (and its UI) alive.
+     */
+    public void dispose() {
+        reloadSubscription.dispose();
+    }
+
+    public Selection getSelection() {
+        Media media = getMediaListView().getSelectionModel().getSelectedItem();
+        return new Selection(getCameraIdListView().getSelectionModel().getSelectedItem(),
+                getVideoSequenceListView().getSelectionModel().getSelectedItem(),
+                getVideoListView().getSelectionModel().getSelectedItem(),
+                media == null ? null : media.getVideoReferenceUuid());
+    }
+
+    /**
+     * Selects the camera, video sequence, video and media in turn. Each column is loaded
+     * asynchronously after the one before it is selected, so each value is selected once its
+     * column has been filled. The chain stops at the first value that is null or no longer exists.
+     */
+    public void restoreSelection(Selection selection) {
+        if (selection == null || selection.cameraId() == null) {
+            return;
+        }
+        selectWhenLoaded(getCameraIdListView(), selection.cameraId()::equals, () -> {
+            if (selection.videoSequenceName() == null) return;
+            selectWhenLoaded(getVideoSequenceListView(), selection.videoSequenceName()::equals, () -> {
+                if (selection.videoName() == null) return;
+                selectWhenLoaded(getVideoListView(), selection.videoName()::equals, () -> {
+                    if (selection.videoReferenceUuid() == null) return;
+                    selectWhenLoaded(getMediaListView(),
+                            m -> Objects.equals(m.getVideoReferenceUuid(), selection.videoReferenceUuid()),
+                            () -> {});
+                });
+            });
+        });
+    }
+
+    /**
+     * Once the list view is filled, selects the first item that matches. beforeSelect runs just
+     * before the item is selected, so the next column can start waiting for the load that the
+     * selection starts. Empty lists are skipped: columns are cleared while the previous one loads.
+     */
+    private <T> void selectWhenLoaded(ListView<T> listView, Predicate<T> matches, Runnable beforeSelect) {
+        ChangeListener<ObservableList<T>> listener = new ChangeListener<>() {
+            @Override
+            public void changed(javafx.beans.value.ObservableValue<? extends ObservableList<T>> obs,
+                                ObservableList<T> oldItems,
+                                ObservableList<T> items) {
+                if (items == null || items.isEmpty()) {
+                    return;
+                }
+                listView.itemsProperty().removeListener(this);
+                items.stream()
+                        .filter(matches)
+                        .findFirst()
+                        .ifPresent(item -> {
+                            beforeSelect.run();
+                            listView.getSelectionModel().select(item);
+                        });
+            }
+        };
+        listView.itemsProperty().addListener(listener);
+        listener.changed(listView.itemsProperty(), null, listView.getItems());
     }
 
     public StackPane getCenterPane() {
@@ -189,7 +269,7 @@ public class VideoBrowserPaneController {
                 });
     }
 
-    public ListView getCameraIdListView() {
+    public ListView<String> getCameraIdListView() {
         if (cameraIdListView == null) {
             cameraIdListView = new ListView<>();
             cameraIdListView.getSelectionModel().setSelectionMode(SelectionMode.SINGLE);
