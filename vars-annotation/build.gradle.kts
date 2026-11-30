@@ -446,6 +446,29 @@ jlink {
     }
 }
 
+// The JavaFX jars from Maven Central carry their native libraries (libglass, libprism_mtl, ...)
+// inside the jar, and jlink only copies the classes. Without this the runtime image has none of
+// them, so at every launch JavaFX extracts them to ~/.openjfx/cache/<version>/ and loads them from
+// there (unsigned, outside the app bundle, and shared by every JavaFX app of that version on the
+// machine). JavaFX first looks in the runtime itself (NativeLibLoader.libDirForJRT): <java.home>/lib
+// on macOS and Linux, <java.home>/bin/javafx on Windows (kept apart from the JDK's own DLLs in
+// bin, e.g. its copy of the MSVC runtime). On macOS they then also get signed with the rest of
+// runtime/Contents/Home/lib.
+val copyJavaFXNatives = tasks.register<Copy>("copyJavaFXNatives") {
+    description = "Copies JavaFX native libraries from the JavaFX jars into the jlink image"
+    val fxJars = configurations.runtimeClasspath.map { cp ->
+        cp.filter { it.name.startsWith("javafx-") && it.name.endsWith(".jar") }
+    }
+    from(fxJars.map { jars -> jars.map { zipTree(it) } }) {
+        include("*.dylib", "*.so", "*.dll")
+    }
+    into(layout.buildDirectory.dir(if (platform == "win") "image/bin/javafx" else "image/lib"))
+}
+
+tasks.named("jlink") { finalizedBy(copyJavaFXNatives) }
+tasks.named("jlinkZip") { dependsOn(copyJavaFXNatives) }
+tasks.jpackageImage { dependsOn(copyJavaFXNatives) }
+
 tasks.jpackageImage.get().doLast {
     if (platform == "mac") {
         val signer = System.getenv("MAC_CODE_SIGNER")
