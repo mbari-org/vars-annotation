@@ -34,7 +34,6 @@ import org.mbari.vars.vampiresquid.sdk.r1.models.Media;
 import org.mbari.vars.oni.sdk.r1.models.User;
 import org.mbari.vars.annosaurus.sdk.r1.AnnotationService;
 import org.mbari.vars.annotation.ui.services.FileBrowsingDecorator;
-import org.mbari.vars.annotation.ui.javafx.annotable.AnnotationTableController;
 import org.mbari.vars.annotation.ui.javafx.cbpanel.ConceptButtonPanesController;
 import org.mbari.vars.annotation.ui.javafx.concepttree.SearchTreePaneController;
 import org.mbari.vars.annotation.ui.javafx.deployeditor.AnnotationViewController;
@@ -50,7 +49,6 @@ import org.mbari.vars.annotation.etc.jdk.Loggers;
 
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicScrollBarUI;
-import java.awt.*;
 import java.util.*;
 import java.util.List;
 import java.util.prefs.Preferences;
@@ -79,7 +77,7 @@ public class AppPaneController {
     private CheckBox showCurrentGroupOnlyCheckBox;
     private PopOver openPopOver;
     private StatusBar utilityPane;
-    private final ImageViewController2 imageViewController;
+    private final ImageViewController imageViewController;
     private final PreferencesDialogController preferencesDialogController;
     private final SelectMediaDialogController selectMediaDialogController;
     private final ControlsPaneController controlsPaneController;
@@ -112,7 +110,7 @@ public class AppPaneController {
 //        annotationTableController = new AnnotationTableController(toolBox);
         annotationTableController = new JXAnnotationTableController(toolBox);
         preferencesDialogController = new PreferencesDialogController(toolBox);
-        imageViewController = new ImageViewController2(toolBox);
+        imageViewController = new ImageViewController(toolBox);
         controlsPaneController = new ControlsPaneController(toolBox);
         mediaPaneController = MediaPaneController.newInstance();
         mediaDescriptionEditorPaneController = new MediaDescriptionEditorPane2Controller(toolBox);

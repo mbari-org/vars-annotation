@@ -1,6 +1,5 @@
 package org.mbari.vars.annotation.ui.javafx;
 
-
 import javafx.application.Platform;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
@@ -11,18 +10,14 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.text.Text;
 import javafx.stage.Window;
 import javafx.util.StringConverter;
+import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
 import org.mbari.vars.annosaurus.sdk.r1.models.ImageReference;
 import org.mbari.vars.annotation.ui.UIToolBox;
+import org.mbari.vars.annotation.ui.javafx.imagestage.ImageStage2;
 import org.mbari.vars.annotation.ui.messages.SaveImageMsg;
-import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
-import org.mbari.vars.annotation.ui.javafx.shared.ImageStage;
 
 import java.util.List;
 
-/**
- * @author Brian Schlining
- * @since 2017-08-07T16:18:00
- */
 public class ImageViewController {
 
 
@@ -32,24 +27,51 @@ public class ImageViewController {
     private BorderPane root;
     private ComboBox<ImageReference> comboBox;
     // TODO pull image stage into separate controller and add image annotation functions
-    private final ImageStage imageStage = new ImageStage();
-    private ToolBar toolBar;
+    /**
+     * The pop-out window, or null when it is closed. A new one is created each time it is opened
+     * rather than reusing one: closing a window and showing it again is linked to a JavaFX Metal
+     * crash on macOS (#208).
+     */
+    private ImageStage2 imageStage;
+    /** Size and position of the last pop-out window, so the next one opens the same way */
+    private Double lastX, lastY, lastWidth, lastHeight;
 
     public ImageViewController(UIToolBox toolBox) {
         this.toolBox = toolBox;
+    }
 
-        imageStage.getScene()
+    private ImageStage2 newImageStage() {
+        ImageStage2 stage = new ImageStage2();
+        stage.getScene()
                 .getStylesheets()
                 .addAll(toolBox.getStylesheets());
-        imageStage.getScene()
+        stage.getScene()
                 .setOnKeyPressed(keyEvent -> {
                     if (keyEvent.isMetaDown()) {
                         switch (keyEvent.getCode()) {
-                            case S: saveImage(imageStage.getOwner()); break;
-                            case W: imageStage.hide();
+                            case S: saveImage(stage); break;
+                            case W: stage.close();
                         }
                     }
                 });
+        stage.getRoot().setTop(newToolBar(stage));
+
+        if (lastWidth != null) {
+            stage.setX(lastX);
+            stage.setY(lastY);
+            stage.setWidth(lastWidth);
+            stage.setHeight(lastHeight);
+        }
+        stage.setOnHidden(evt -> {
+            lastX = stage.getX();
+            lastY = stage.getY();
+            lastWidth = stage.getWidth();
+            lastHeight = stage.getHeight();
+            if (imageStage == stage) {
+                imageStage = null;
+            }
+        });
+        return stage;
     }
 
     public void setAnnotation(Annotation annotation) {
@@ -58,7 +80,7 @@ public class ImageViewController {
             getComboBox().getItems().clear();
             if (annotation != null) {
                 List<ImageReference> images = annotation.getImages();
-                if (!images.isEmpty()) {
+                if (images != null && !images.isEmpty()) {
                     getComboBox().getItems().addAll(images);
                     getComboBox().getSelectionModel().select(0);
                 }
@@ -69,7 +91,6 @@ public class ImageViewController {
 
     public ImageView getImageView() {
         if (imageView == null) {
-            imageStage.setOnCloseRequest(evt -> imageStage.close());
             imageView = new ImageView();
             imageView.setFitWidth(100);
             imageView.setPreserveRatio(true);
@@ -79,7 +100,11 @@ public class ImageViewController {
                 if (evt.getClickCount() == 2) { // Pop out on double-click
                     ImageReference item = getComboBox().getSelectionModel().getSelectedItem();
                     Image image = new Image(item.getUrl().toExternalForm());
-                    imageStage.setImage(image);
+                    // Reuse the window while it is open; create a new one if it was closed
+                    if (imageStage == null) {
+                        imageStage = newImageStage();
+                    }
+                    imageStage.setAnnotation(annotation.get(), image);
                     imageStage.show();
                 }
             });
@@ -97,25 +122,21 @@ public class ImageViewController {
             iv.fitHeightProperty().bind(root.heightProperty());
             root.setCenter(iv);
 
-            imageStage.getRoot().setTop(getToolBar());
-
         }
         return root;
     }
 
-    private ToolBar getToolBar() {
-        if (toolBar == null) {
-//            Text icon = iconFactory.createIcon(MaterialIcon.SAVE, "30px");
-            Text icon = Icons.SAVE.standardSize();
-            String tooltip = toolBox.getI18nBundle().getString("imageview.button.save");
-            Button saveBtn = new Button();
-            saveBtn.setTooltip(new Tooltip(tooltip));
-            saveBtn.setGraphic(icon);
-            saveBtn.setOnAction(evt -> saveImage(imageStage.getOwner()));
-
-            toolBar = new ToolBar(saveBtn);
-        }
-        return toolBar;
+    /**
+     * @param window The pop-out window the toolbar goes in; the save dialog is attached to it
+     */
+    private ToolBar newToolBar(Window window) {
+        Text icon = Icons.SAVE.standardSize();
+        String tooltip = toolBox.getI18nBundle().getString("imageview.button.save");
+        Button saveBtn = new Button();
+        saveBtn.setTooltip(new Tooltip(tooltip));
+        saveBtn.setGraphic(icon);
+        saveBtn.setOnAction(evt -> saveImage(window));
+        return new ToolBar(saveBtn);
     }
 
     private void saveImage(Window owner) {
