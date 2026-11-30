@@ -286,6 +286,10 @@ val runtimeJvmArgs = arrayListOf(
     "-XX:+CrashOnOutOfMemoryError",
     "-XX:ErrorFile=$hsErrFile",
     "--enable-native-access=javafx.graphics",
+    // Resolve jdk.unsupported at startup. jlink puts it in the image (see jlink options), but Gson
+    // only has `requires static jdk.unsupported`, which never causes resolution, so without this
+    // Gson can't reach sun.misc.Unsafe and annotations fail to load.
+    "--add-modules", "jdk.unsupported",
     "--add-opens", "java.base/java.lang.invoke=vars.annotation.merged.module",
     "--add-reads", "vars.annotation.merged.module=org.slf4j",
     "--add-reads", "vars.annotation.merged.module=com.google.gson",
@@ -371,10 +375,14 @@ jlink {
     // Gson falls back to sun.misc.Unsafe to instantiate classes without a no-args constructor
     // (e.g. the SDK's AnnotationCount). That lives in jdk.unsupported, which jlink only includes
     // if something requires it; without it annotations silently fail to load in the packaged app.
-    // (declared below via mergedModule { requires(...) })
+    // Added to the image via --add-modules (and resolved at runtime via runtimeJvmArgs) rather than
+    // mergedModule { requires(...) }: on Windows jdeps already
+    // detects jdk.unsupported (swingx's Windows L&F), so an explicit requires produced a
+    // "duplicate requires: jdk.unsupported" compile error in the merged module-info.
 
     options.set(listOf(
         "--strip-debug", "--compress", "2", "--no-header-files", "--no-man-pages", "--ignore-signing-information",
+        "--add-modules", "jdk.unsupported",
         // Ikonli 12.4.0+ jars (core, javafx, the icon packs) each ship an OSGI-INF/ folder of OSGi metadata.
         // jlink fails with "Multiple modules contain non-empty package: OSGI-INF" when several
         // modules have it, and an app that isn't running in an OSGi container never reads it.
@@ -387,9 +395,6 @@ jlink {
 
     mergedModule {
         additive = true
-
-        // See note above: Gson needs sun.misc.Unsafe (jdk.unsupported) in the jlinked runtime.
-        requires("jdk.unsupported")
 
         // Add uses clauses for Azure and OpenTelemetry service loaders if needed at runtime
         uses("io.opentelemetry.context.ContextStorageProvider")
