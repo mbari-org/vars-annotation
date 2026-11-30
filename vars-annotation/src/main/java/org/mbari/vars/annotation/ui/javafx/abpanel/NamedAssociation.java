@@ -5,13 +5,12 @@ import org.mbari.vars.annosaurus.sdk.r1.models.Association;
 import org.mbari.vars.annosaurus.sdk.r1.models.ConceptAssociationTemplate;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * @author Brian Schlining
  * @since 2017-10-12T15:49:00
  */
-class NamedAssociation extends Association {
+public class NamedAssociation extends Association {
     private final String name;
     private static final Loggers log = new Loggers(NamedAssociation.class);
 
