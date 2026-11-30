@@ -5,7 +5,6 @@ import org.mbari.vars.annosaurus.sdk.r1.models.Association;
 import org.mbari.vars.annosaurus.sdk.r1.models.ConceptAssociationTemplate;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * @author Brian Schlining

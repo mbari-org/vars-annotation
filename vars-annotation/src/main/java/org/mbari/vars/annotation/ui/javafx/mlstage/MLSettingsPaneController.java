@@ -9,9 +9,8 @@ import org.mbari.vars.annotation.ui.Initializer;
 import org.mbari.vars.annotation.ui.mediaplayers.SettingsPane;
 import org.mbari.vars.annotation.ui.util.FXMLUtils;
 
-import java.net.MalformedURLException;
+
 import java.net.URI;
-import java.net.URL;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.prefs.Preferences;

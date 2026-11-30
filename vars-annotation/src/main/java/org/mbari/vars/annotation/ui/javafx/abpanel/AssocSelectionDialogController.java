@@ -108,8 +108,8 @@ public class AssocSelectionDialogController {
         Node okButton = dialog.getDialogPane().lookupButton(ButtonType.OK);
         okButton.disableProperty().bind(pane.invalidProperty());
 
-        dialog.setOnShowing(e -> showing = pane);
-        dialog.setOnHidden(e -> {
+        dialog.setOnShowing(_ -> showing = pane);
+        dialog.setOnHidden(_ -> {
             if (showing == pane) {
                 showing = null;
             }
