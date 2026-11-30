@@ -27,12 +27,12 @@ public class ImageViewController {
 
 
     private final UIToolBox toolBox;
-    private ObjectProperty<Annotation> annotation = new SimpleObjectProperty<>();
+    private final ObjectProperty<Annotation> annotation = new SimpleObjectProperty<>();
     private ImageView imageView;
     private BorderPane root;
     private ComboBox<ImageReference> comboBox;
     // TODO pull image stage into separate controller and add image annotation functions
-    private ImageStage imageStage = new ImageStage();
+    private final ImageStage imageStage = new ImageStage();
     private ToolBar toolBar;
 
     public ImageViewController(UIToolBox toolBox) {

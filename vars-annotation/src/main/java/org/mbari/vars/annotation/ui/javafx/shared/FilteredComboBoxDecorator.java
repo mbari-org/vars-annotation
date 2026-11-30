@@ -30,10 +30,10 @@ public class FilteredComboBoxDecorator<T>  {
 
     private final Loggers log = new Loggers(getClass());
     private static final String EMPTY = "";
-    private StringProperty filter = new SimpleStringProperty(EMPTY);
+    private final StringProperty filter = new SimpleStringProperty(EMPTY);
     private AutoCompleteComparator<T> comparator;
     private final ObservableList<T> backingItems = FXCollections.observableArrayList();
-    private volatile FilteredList<T> filteredItems;
+    private final FilteredList<T> filteredItems;
     private final ComboBox<T> comboBox;
 
     public FilteredComboBoxDecorator(final ComboBox<T> comboBox,

@@ -43,16 +43,15 @@ public class VideoBrowserPaneController {
     private StackPane centerPane;
     private Pane topPane;
     private Slider timeSlider;
-    private Label fromLabel = new Label();
-    private Label toLabel = new Label();
-    private final ResourceBundle uiBundle;
+    private final Label fromLabel = new Label();
+    private final Label toLabel = new Label();
     private MediaPaneController mediaPaneController;
     private final Loggers log = new Loggers(getClass());
 
     // New fields for filtering
     private TextField sequenceFilterTextField;
     private Button clearSequenceFilterButton;
-    private ObservableList<String> allVideoSequences = FXCollections.observableArrayList();
+    private final ObservableList<String> allVideoSequences = FXCollections.observableArrayList();
 
     private final Disposable reloadSubscription;
 
@@ -64,7 +63,6 @@ public class VideoBrowserPaneController {
 
     public VideoBrowserPaneController(UIToolBox toolBox, ResourceBundle uiBundle) {
         this.toolBox = toolBox;
-        this.uiBundle = uiBundle;
         fromLabel.setText(uiBundle.getString("mediadialog.fromlabel"));
         toLabel.setText(uiBundle.getString("mediadialog.tolabel"));
         root = new BorderPane(getCenterPane());

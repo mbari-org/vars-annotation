@@ -18,17 +18,11 @@ import java.util.ResourceBundle;
  */
 public class SelectMediaDialog extends Dialog<Media> {
 
-//    private final AnnotationService annotationService;
-//    private final MediaService mediaService;
-    private final ResourceBundle uiBundle;
 
     private final VideoBrowserPaneController controller;
 
     public SelectMediaDialog(UIToolBox toolBox,
                              ResourceBundle uiBundle) {
-//        this.annotationService = annotationService;
-//        this.mediaService = mediaService;
-        this.uiBundle = uiBundle;
         controller = new VideoBrowserPaneController(toolBox, uiBundle);
         getDialogPane().setContent(controller.getRoot());
         ButtonType ok = new ButtonType(uiBundle.getString("global.ok"), ButtonBar.ButtonData.OK_DONE);
