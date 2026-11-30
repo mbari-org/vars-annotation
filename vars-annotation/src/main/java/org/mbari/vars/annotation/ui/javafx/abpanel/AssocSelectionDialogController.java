@@ -1,196 +1,135 @@
 package org.mbari.vars.annotation.ui.javafx.abpanel;
 
 import javafx.application.Platform;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.fxml.FXML;
-import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
-import javafx.scene.control.*;
-import javafx.scene.input.KeyCode;
-import javafx.scene.layout.GridPane;
-import org.mbari.vars.annotation.etc.jdk.ListUtils;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
+import org.mbari.vars.annotation.etc.jdk.Loggers;
+import org.mbari.vars.annotation.ui.UIToolBox;
+import org.mbari.vars.annotation.ui.messages.ReloadServicesMsg;
+import org.mbari.vars.annotation.ui.util.JFXUtilities;
 import org.mbari.vars.oni.sdk.r1.models.ConceptAssociationTemplate;
 import org.mbari.vars.oni.sdk.r1.models.ConceptDetails;
-import org.mbari.vars.annotation.ui.Initializer;
-import org.mbari.vars.annotation.ui.UIToolBox;
-import org.mbari.vars.annotation.ui.javafx.shared.FilteredComboBoxDecorator;
-import org.mbari.vars.annotation.ui.javafx.shared.HierarchicalConceptComboBoxDecorator;
-import org.mbari.vars.annotation.ui.messages.ReloadServicesMsg;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
+ * Creates the dialog for defining a new association button. Each call to {@link #showAndWait()}
+ * shows a new dialog: closing a window and showing it again is linked to a JavaFX Metal crash
+ * on macOS (#208). This controller keeps what should outlive a single dialog: the list of
+ * association templates, which is fetched from the server once and again when services reload.
+ *
  * @author Brian Schlining
  * @since 2017-10-12T10:36:00
  */
 public class AssocSelectionDialogController {
 
-    private UIToolBox toolBox;
-    private Dialog<NamedAssociation> dialog;
+    private final UIToolBox toolBox;
+    private final Loggers log = new Loggers(getClass());
 
-    @FXML
-    private GridPane root;
+    // Only used on the JavaFX thread
+    private List<ConceptAssociationTemplate> templates = List.of();
+    /** The pane of the dialog that is showing, so templates that arrive while it is open fill it */
+    private AssocSelectionPaneController showing;
 
-    @FXML
-    ComboBox<String> toConceptComboBox;
-
-    @FXML
-    TextField linkValueTextField;
-
-    @FXML
-    private TextField searchTextField;
-
-    @FXML
-    private ComboBox<ConceptAssociationTemplate> assocComboBox;
-
-    @FXML
-    private TextField nicknameTextField;
-
-    @FXML
-    void initialize() {
-        toolBox = Initializer.getToolBox();
+    public AssocSelectionDialogController(UIToolBox toolBox) {
+        this.toolBox = toolBox;
         toolBox.getEventBus()
                 .toObserverable()
                 .ofType(ReloadServicesMsg.class)
-                .subscribe(m -> updateControls());
+                .subscribe(m -> loadTemplates());
+        loadTemplates();
+    }
 
-        // Trigger search when enter is pressed in search field
-        searchTextField.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) {
-                searchTemplates(searchTextField.getText());
+    /**
+     * Shows a new dialog and waits for it to close. Call on the JavaFX thread.
+     *
+     * @return Completes, off the JavaFX thread, with the new association button, or empty if the
+     *     user cancelled. The to-concept is mapped to its primary name in the background after the
+     *     dialog closes, so the UI doesn't wait on the server.
+     */
+    public CompletableFuture<Optional<NamedAssociation>> showAndWait() {
+        Optional<AssocSelectionPaneController.Selection> selection = newDialog().showAndWait();
+        if (selection.isEmpty()) {
+            return CompletableFuture.completedFuture(Optional.empty());
+        }
+        return toNamedAssociation(selection.get()).thenApply(Optional::of);
+    }
+
+    /**
+     * Maps the picked to-concept to its primary name (falling back to the template's to-concept if
+     * none was picked, the lookup fails, or it takes more than 5 seconds).
+     */
+    private CompletableFuture<NamedAssociation> toNamedAssociation(AssocSelectionPaneController.Selection s) {
+        ConceptAssociationTemplate template = s.template();
+        CompletableFuture<String> toConcept;
+        if (s.toConcept() == null) {
+            toConcept = CompletableFuture.completedFuture(template.getToConcept());
+        }
+        else {
+            toConcept = toolBox.getServices()
+                    .conceptService()
+                    .findDetails(s.toConcept())
+                    .copy() // the timeout must not touch a future the service may share
+                    .orTimeout(5, TimeUnit.SECONDS)
+                    .thenApply(opt -> opt.map(ConceptDetails::getName).orElse(template.getToConcept()))
+                    .exceptionally(ex -> {
+                        log.atWarn().withCause(ex).log("Failed to look up " + s.toConcept() +
+                                "; using " + template.getToConcept());
+                        return template.getToConcept();
+                    });
+        }
+        return toConcept.thenApply(name -> new NamedAssociation(
+                new ConceptAssociationTemplate(template.getLinkName(), name, s.linkValue()),
+                s.nickname()));
+    }
+
+    private Dialog<AssocSelectionPaneController.Selection> newDialog() {
+        AssocSelectionPaneController pane = AssocSelectionPaneController.newInstance(toolBox);
+        pane.setTemplates(templates);
+
+        ResourceBundle i18n = toolBox.getI18nBundle();
+        Dialog<AssocSelectionPaneController.Selection> dialog = new Dialog<>();
+        dialog.setTitle(i18n.getString("abpane.dialog.title"));
+        dialog.setHeaderText(i18n.getString("abpane.dialog.header"));
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().setContent(pane.getRoot());
+        dialog.getDialogPane()
+                .getStylesheets()
+                .addAll(toolBox.getStylesheets());
+        dialog.setResultConverter(btnType -> btnType == ButtonType.OK ? pane.getSelection() : null);
+        JFXUtilities.focusOnShown(dialog, pane::getSearchTextField);
+
+        // Disable OK until a template is picked and a nickname entered
+        Node okButton = dialog.getDialogPane().lookupButton(ButtonType.OK);
+        okButton.disableProperty().bind(pane.invalidProperty());
+
+        dialog.setOnShowing(e -> showing = pane);
+        dialog.setOnHidden(e -> {
+            if (showing == pane) {
+                showing = null;
             }
         });
-
-        var decorator = new HierarchicalConceptComboBoxDecorator(toConceptComboBox, Initializer.getToolBox());
-        new FilteredComboBoxDecorator<>(toConceptComboBox, FilteredComboBoxDecorator.STARTSWITH_IGNORE_SPACES);
-
-        assocComboBox.getSelectionModel()
-                .selectedItemProperty()
-                .addListener((obs, oldv, newv) -> {
-                    if (newv == null) {
-                        toConceptComboBox.setItems(FXCollections.observableArrayList());
-                        linkValueTextField.setText(null);
-                    }
-                    else {
-                        decorator.setConcept(newv.getToConcept());
-                        linkValueTextField.setText(newv.getLinkValue());
-                    }
-                });
-
-
-    }
-
-    public void reset() {
-        assocComboBox.getSelectionModel().clearSelection();
-        searchTextField.setText(null);
-        nicknameTextField.setText(null);
-    }
-
-    public void requestFocus() {
-        Platform.runLater(() -> searchTextField.requestFocus());
-    }
-
-    public Dialog<NamedAssociation> getDialog() {
-        if (dialog == null) {
-
-            dialog = new Dialog<>();
-            ResourceBundle i18n = toolBox.getI18nBundle();
-            dialog.setTitle(i18n.getString("abpane.dialog.title"));
-            dialog.setHeaderText(i18n.getString("abpane.dialog.header"));
-            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-            dialog.getDialogPane().setContent(root);
-            dialog.getDialogPane()
-                    .getStylesheets()
-                    .addAll(toolBox.getStylesheets());
-            dialog.setResultConverter(btnType -> {
-                NamedAssociation na = null;
-                if (btnType == ButtonType.OK) {
-                    ConceptAssociationTemplate item = assocComboBox.getSelectionModel().getSelectedItem();
-                    String name = nicknameTextField.getText();
-                    if (item != null && name != null && !name.isEmpty()) {
-                        var customToConcept = toConceptComboBox.getSelectionModel().getSelectedItem();
-                        String mappedToConcept;
-                        try {
-                            mappedToConcept = toolBox.getServices()
-                                    .conceptService()
-                                    .findDetails(customToConcept)
-                                    .get(5, TimeUnit.SECONDS)
-                                    .map(ConceptDetails::getName)
-                                    .orElse(item.getToConcept());
-                        }
-                        catch (Exception e) {
-                            mappedToConcept = item.getToConcept();
-                        }
-                        var customLinkValue = linkValueTextField.getText();
-                        var customItem = new ConceptAssociationTemplate(item.getLinkName(), mappedToConcept, customLinkValue);
-                        na = new NamedAssociation(customItem, name);
-                    }
-                }
-                return na;
-            });
-            updateControls();
-
-            // --- Disable OK button when values are invalid
-            Node node = dialog.getDialogPane().lookupButton(ButtonType.OK);
-            node.setDisable(true);
-            Runnable r = () -> {
-                String nickname = nicknameTextField.getText();
-                Boolean isNameEmpty = Optional.ofNullable(nickname)
-                        .map(s -> s.trim().isEmpty())
-                        .orElse(true);
-                boolean isAssocEmpty = assocComboBox.getSelectionModel().isEmpty();
-                boolean disable = isAssocEmpty || isNameEmpty;
-                node.setDisable(disable);
-            };
-
-            assocComboBox.getSelectionModel()
-                    .selectedItemProperty()
-                    .addListener((obs, oldv, newv) -> r.run());
-
-            nicknameTextField.textProperty()
-                    .addListener((obs, oldv, newv) -> r.run());
-        }
         return dialog;
     }
 
-    private void updateControls() {
+    private void loadTemplates() {
         toolBox.getServices()
                 .conceptService()
                 .findAllTemplates()
-                .thenAccept(cats -> {
-                    Platform.runLater(() -> {
-                        ObservableList<ConceptAssociationTemplate> list = FXCollections.observableArrayList(cats);
-                        assocComboBox.setItems(list);
-                    });
-                });
+                .whenComplete((cats, ex) -> Platform.runLater(() -> {
+                    if (ex != null) {
+                        log.atWarn().withCause(ex).log("Failed to load the association templates");
+                        return;
+                    }
+                    templates = List.copyOf(cats);
+                    if (showing != null) {
+                        showing.setTemplates(templates);
+                    }
+                }));
     }
-
-
-    public static AssocSelectionDialogController newInstance(UIToolBox toolBox) {
-        final ResourceBundle bundle = toolBox.getI18nBundle();
-        FXMLLoader loader = new FXMLLoader(AssocSelectionDialogController.class
-                .getResource("/fxml/AssociationSelectionPane.fxml"), bundle);
-        try {
-            loader.load();
-            return loader.getController();
-        }
-        catch (Exception e) {
-            throw new RuntimeException("Failed to load AssocSelectionPane from FXML", e);
-        }
-    }
-
-
-    private void searchTemplates(String search) {
-        List<ConceptAssociationTemplate> templates = assocComboBox.getItems();
-        int startIdx = assocComboBox.getSelectionModel().getSelectedIndex() + 1;
-        ListUtils.search(search, templates, startIdx, ConceptAssociationTemplate::toString)
-            .ifPresent(cat -> assocComboBox.getSelectionModel().select(cat));
-    }
-
 }
-
-

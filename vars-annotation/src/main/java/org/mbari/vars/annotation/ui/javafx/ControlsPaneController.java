@@ -28,7 +28,7 @@ import java.util.prefs.Preferences;
 public class ControlsPaneController {
 
     private SplitPane root;
-    private Pane emptyControlsPane;
+    private final Pane emptyControlsPane;
     private RowEditorController rowEditorController;
     private AssocButtonPanesController assocBtnPane;
     private final UIToolBox toolBox;
@@ -53,15 +53,15 @@ public class ControlsPaneController {
                 .addShutdownHook(new Thread(() -> saveDividerPositions(splitPaneKey, getRoot())));
     }
 
-    private void updateMediaControlPane(MediaControls mediaControls) {
+    private void updateMediaControlPane(MediaControls<?, ?> mediaControls) {
         Platform.runLater(() -> {
             Pane pane = emptyControlsPane;
             if (mediaControls != null && mediaControls.getMediaControlPanel() != null) {
                 pane = mediaControls.getMediaControlPanel();
             }
 
-            getRightPane().getChildren().remove(0);
-            getRightPane().getChildren().add(0, pane);
+            getRightPane().getChildren().removeFirst();
+            getRightPane().getChildren().addFirst(pane);
         });
     }
 
@@ -212,7 +212,7 @@ public class ControlsPaneController {
         }
     }
 
-    class AddAssociationBC extends AbstractBC {
+    static class AddAssociationBC extends AbstractBC {
 
         public AddAssociationBC(Button button, UIToolBox toolBox) {
             super(button, toolBox);

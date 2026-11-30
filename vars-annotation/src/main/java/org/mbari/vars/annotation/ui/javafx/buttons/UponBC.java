@@ -25,7 +25,7 @@ public class UponBC extends AbstractBC {
 
     private final String associationKey;
     private final String uponRoot;
-    private ConceptSelectionDialogController dialogController;
+    private final ConceptSelectionDialogController dialogController;
     private final Loggers log = new Loggers(getClass());
 
     public UponBC(Button button, UIToolBox toolBox) {
@@ -40,21 +40,17 @@ public class UponBC extends AbstractBC {
 
         String tooltip = toolBox.getI18nBundle().getString("buttons.upon");
         Text icon = Icons.VERTICAL_ALIGN_BOTTOM.standardSize();
-        Text icon2 = Icons.VERTICAL_ALIGN_BOTTOM.standardSize();
         initializeButton(tooltip, icon);
-
-        ResourceBundle i18n = toolBox.getI18nBundle();
-        Dialog<String> dialog = dialogController.getDialog();
-        dialog.setTitle(i18n.getString("buttons.upon.dialog.title"));
-        dialog.setHeaderText(i18n.getString("buttons.upon.dialog.header"));
-        dialog.setContentText(i18n.getString("buttons.upon.dialog.content"));
-        dialog.setGraphic(icon2);
-        dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
-
     }
 
     protected void apply() {
-        Dialog<String> dialog = dialogController.getDialog();
+        // A new dialog each time (#208); dialogController keeps the loaded concepts
+        ResourceBundle i18n = toolBox.getI18nBundle();
+        Dialog<String> dialog = dialogController.newDialog();
+        dialog.setTitle(i18n.getString("buttons.upon.dialog.title"));
+        dialog.setHeaderText(i18n.getString("buttons.upon.dialog.header"));
+        dialog.setContentText(i18n.getString("buttons.upon.dialog.content"));
+        dialog.setGraphic(Icons.VERTICAL_ALIGN_BOTTOM.standardSize());
         Optional<String> opt = dialog.showAndWait();
         opt.ifPresent(selectedItem -> {
             log.atDebug().log(() -> "Select upon substrate of " + selectedItem);

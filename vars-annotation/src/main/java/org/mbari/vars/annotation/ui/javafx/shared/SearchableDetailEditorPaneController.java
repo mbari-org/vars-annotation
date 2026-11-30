@@ -61,9 +61,6 @@ public class SearchableDetailEditorPaneController {
     @FXML
     void initialize() {
 
-//        JavaFxObservable.valuesOf(root.widthProperty())
-//                .subscribe(n -> associationComboBox.setPrefWidth(n.doubleValue() - 20D));
-
         new DoubleBinding() {
             {
                 super.bind(associationComboBox.prefWidthProperty(), root.widthProperty());
@@ -109,8 +106,6 @@ public class SearchableDetailEditorPaneController {
                 return root.getWidth() - 20D;
             }
         };
-//        JavaFxObservable.valuesOf(root.widthProperty())
-//                .subscribe(n -> editorPane.setPrefWidth(n.doubleValue() - 20D));
     }
 
     private void setSelectedDetailsTemplate(Details details) {

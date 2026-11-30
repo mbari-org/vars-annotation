@@ -82,11 +82,11 @@ public class AppPaneController {
     private final ImageViewController2 imageViewController;
     private final PreferencesDialogController preferencesDialogController;
     private final SelectMediaDialogController selectMediaDialogController;
-    private ControlsPaneController controlsPaneController;
-    private MediaPaneController mediaPaneController;
-    private MediaDescriptionEditorPane2Controller mediaDescriptionEditorPaneController;
-    private BulkEditorPaneController bulkEditorPaneController;
-    private AncillaryDataPaneController ancillaryDataPaneController;
+    private final ControlsPaneController controlsPaneController;
+    private final MediaPaneController mediaPaneController;
+    private final MediaDescriptionEditorPane2Controller mediaDescriptionEditorPaneController;
+    private final BulkEditorPaneController bulkEditorPaneController;
+    private final AncillaryDataPaneController ancillaryDataPaneController;
 //    private RectLabelStageController rectLabelStageController;
 //    private IFXStageController ifxStageController;
     private final AnnotationViewController annotationViewController;

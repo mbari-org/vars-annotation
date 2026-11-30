@@ -4,7 +4,6 @@ import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Dialog;
 import org.mbari.vars.vampiresquid.sdk.r1.models.Media;
-import org.mbari.vars.annosaurus.sdk.r1.AnnotationService;
 import org.mbari.vars.vampiresquid.sdk.r1.MediaService;
 import org.mbari.vars.annotation.ui.UIToolBox;
 

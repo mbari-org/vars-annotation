@@ -18,7 +18,6 @@ import java.util.ResourceBundle;
 
 public class PopulationQuantityBC extends AbstractBC {
 
-    private TextInputDialog dialog;
     private final String popQuantLinkName;
 
     public PopulationQuantityBC(Button button, UIToolBox toolBox) {
@@ -29,14 +28,12 @@ public class PopulationQuantityBC extends AbstractBC {
     @Override
     protected void apply() {
         List<Annotation> annotations = new ArrayList<>(toolBox.getData().getSelectedAnnotations());
-        TextInputDialog dialog = getDialog();
-        Optional<String> s = dialog.showAndWait();
+        Optional<String> s = newDialog().showAndWait();
         s.ifPresent(population -> {
             Association a = new Association(popQuantLinkName, Association.VALUE_SELF, population);
             toolBox.getEventBus()
                     .send(new CreateAssociationsCmd(a, annotations));
         });
-        getDialog().getEditor().setText(null);
     }
 
     @Override
@@ -46,27 +43,28 @@ public class PopulationQuantityBC extends AbstractBC {
         initializeButton(tooltip, icon);
     }
 
-    private TextInputDialog getDialog() {
-        if (dialog == null) {
-            ResourceBundle i18n = toolBox.getI18nBundle();
-//            Text icon = iconFactory.createIcon(MaterialIcon.INSERT_COMMENT, "30px");
-            Text icon = Icons.INSERT_COMMENT.standardSize();
-            dialog = new TextInputDialog();
-            dialog.setTitle(i18n.getString("buttons.population.dialog.title"));
-            dialog.setHeaderText(i18n.getString("buttons.population.dialog.header"));
-            dialog.setContentText(i18n.getString("buttons.population.dialog.content"));
-            dialog.setGraphic(icon);
-            dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
-            JFXUtilities.focusOnShown(dialog, dialog::getEditor);
-            dialog.setResizable(true);
-            TextField textField = dialog.getEditor();
-            // Only allow digits only
-            textField.textProperty().addListener((obs, oldv, newv) -> {
-                if (newv != null && !newv.matches("\\d*")) {
-                    textField.setText(newv.replaceAll("[^\\d]", ""));
-                }
-            });
-        }
+    /**
+     * Builds a new dialog for each use rather than reusing one (#208). It starts empty each
+     * time, so there is no state to carry over.
+     */
+    private TextInputDialog newDialog() {
+        ResourceBundle i18n = toolBox.getI18nBundle();
+        Text icon = Icons.INSERT_COMMENT.standardSize();
+        TextInputDialog dialog = new TextInputDialog();
+        dialog.setTitle(i18n.getString("buttons.population.dialog.title"));
+        dialog.setHeaderText(i18n.getString("buttons.population.dialog.header"));
+        dialog.setContentText(i18n.getString("buttons.population.dialog.content"));
+        dialog.setGraphic(icon);
+        dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
+        JFXUtilities.focusOnShown(dialog, dialog::getEditor);
+        dialog.setResizable(true);
+        TextField textField = dialog.getEditor();
+        // Only allow digits only
+        textField.textProperty().addListener((obs, oldv, newv) -> {
+            if (newv != null && !newv.matches("\\d*")) {
+                textField.setText(newv.replaceAll("[^\\d]", ""));
+            }
+        });
         return dialog;
     }
 }

@@ -497,7 +497,7 @@ public class BulkEditorPaneController {
         String content = i18n.getString("bulkeditor.concept.dialog.content1") + " " +
                 annosCopy.size() + " " + i18n.getString("bulkeditor.concept.dialog.content2");
 
-        Dialog<String> dialog = conceptDialogController.getDialog();
+        Dialog<String> dialog = conceptDialogController.newDialog();
         dialog.setTitle(title);
         dialog.setHeaderText(header);
         dialog.setContentText(content);

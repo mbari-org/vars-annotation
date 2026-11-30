@@ -6,8 +6,8 @@ import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.javafx.Icons;
 import org.mbari.vars.annotation.util.Preconditions;
 
+import javafx.application.Platform;
 import javafx.scene.control.Button;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.BorderPane;
@@ -55,7 +55,7 @@ public class AssocButtonPanesController {
 
     public AssocSelectionDialogController getDialogController() {
         if (dialogController == null) {
-            dialogController = AssocSelectionDialogController.newInstance(toolBox);
+            dialogController = new AssocSelectionDialogController(toolBox);
         }
         return dialogController;
     }
@@ -77,11 +77,10 @@ public class AssocButtonPanesController {
             addButton.setTooltip(new Tooltip(tooltip));
             addButton.setGraphic(icon);
             addButton.setOnAction(v -> {
-                Dialog<NamedAssociation> dialog = getDialogController().getDialog();
-                getDialogController().requestFocus();
-                Optional<NamedAssociation> opt = dialog.showAndWait();
-                opt.ifPresent(assocButtonPaneController::addButton);
-                getDialogController().reset();
+                // A new dialog each time (#208); the dialog controller keeps the templates
+                getDialogController().showAndWait()
+                        .thenAccept(opt -> opt.ifPresent(na ->
+                                Platform.runLater(() -> getButtonPaneController().addButton(na))));
             });
         }
         return addButton;

@@ -1,6 +1,7 @@
 package org.mbari.vars.annotation.ui.mediaplayers.sharktopoda2;
 
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
+import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
 import org.mbari.vars.annotation.etc.rxjava.EventBus;
@@ -30,16 +31,30 @@ public class ImageCaptureServiceImpl implements ImageCaptureService {
     private RVideoIO io;
 
     private final EventBus eventBus = new EventBus();
+    /**
+     * Debug logging of the event bus while connected. One instance is shared by every media player
+     * the Sharktopoda 2 factory creates, and each player calls {@link #dispose()} when it closes,
+     * so this is made in {@link #setIo(RVideoIO)} for each connection rather than once.
+     */
+    private Disposable loggingSubscription;
 
     public ImageCaptureServiceImpl() {
-        eventBus.toObserverable()
+    }
+
+    public synchronized void setIo(RVideoIO io) {
+        this.io = io;
+        disposeLoggingSubscription();
+        loggingSubscription = eventBus.toObserverable()
                 .subscribe(obj -> log.debug("Received " + obj.toString()),
                         ex -> log.atWarn().withCause(ex).log("An exception was thrown"),
                         () -> log.info("Closed event bus"));
     }
 
-    public void setIo(RVideoIO io) {
-        this.io = io;
+    private synchronized void disposeLoggingSubscription() {
+        if (loggingSubscription != null) {
+            loggingSubscription.dispose();
+            loggingSubscription = null;
+        }
     }
 
     public EventBus getEventBus() {
@@ -162,5 +177,8 @@ public class ImageCaptureServiceImpl implements ImageCaptureService {
 
     @Override
     public void dispose() {
+        // Only the logging subscription. The event bus itself stays open: the next media player
+        // gets this same instance, and capture() subscribes to the bus for each capture.
+        disposeLoggingSubscription();
     }
 }
