@@ -23,22 +23,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Button Controller for adding a sample to an annotation. A sample has
  * 2 associations, one for the sampler, the other for the sample id.
+ * <p>
+ * A new dialog is built for each use rather than reusing one: closing a window and showing it
+ * again is linked to a JavaFX Metal crash on macOS (#208). This class keeps what should outlive
+ * a single dialog: the list of samplers (loaded once) and the last sampler picked.
  * @author Brian Schlining
  * @since 2017-09-11T08:57:00
  */
 public class SampleBC extends AbstractBC {
 
-    private Dialog<Pair<String, String>> dialog;
-    private GridPane dialogPane;
-    private ComboBox<String> comboBox;
-    private TextField textField;
-    private ProgressIndicator loadingIndicator;
-    private boolean samplersLoaded = false;
     private final Loggers log = new Loggers(getClass());
+    /** The sampler concept names. Loaded on first use; loaded again next time if loading failed */
+    private CompletableFuture<List<String>> samplers;
     // HACK To track selected sampler after combox is hidden: misbehaving Filter
     private volatile String lastSelectedSampler;
 
@@ -57,48 +58,90 @@ public class SampleBC extends AbstractBC {
     @Override
     protected void apply() {
         JFXUtilities.runOnFXThread(() -> {
-            var d = getDialog();
-            Optional<Pair<String, String>> v = d.showAndWait();
+            Optional<Pair<String, String>> v = newDialog().showAndWait();
             v.ifPresent(pair -> createAssociation(pair.getKey(), pair.getValue()));
-            if (textField != null) {
-                textField.setText(null);
-            }
-            if (comboBox != null) {
-                String concept = lastSelectedSampler == null ?
-                        toolBox.getAppConfig().getAppAnnotationSampleDefaultConcept() :
-                        lastSelectedSampler;
-                comboBox.getSelectionModel().select(concept);
-            }
         });
     }
 
 
-    private Dialog<Pair<String, String>> getDialog() {
-        if (dialog == null) {
-            ResourceBundle i18n = toolBox.getI18nBundle();
-            Text icon = Icons.NATURE_PEOPLE.standardSize();
-            dialog = new Dialog<>();
-            dialog.setTitle(i18n.getString("buttons.sample.dialog.title"));
-            dialog.setHeaderText(i18n.getString("buttons.sample.dialog.header"));
-            dialog.setContentText(i18n.getString("buttons.sample.dialog.content"));
-            dialog.setGraphic(icon);
-            dialog.setResizable(true);
-            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-            dialog.getDialogPane().setContent(getDialogPane());
-            dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
-            JFXUtilities.focusOnShown(dialog, () -> comboBox);
-            dialog.setResultConverter(dialogButton -> {
-                if (dialogButton == ButtonType.OK) {
-                    return new Pair<>(lastSelectedSampler, textField.getText());
-                }
-                return null;
-            });
-            // Keep OK disabled until the sampler list has finished loading.
-            var okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-            if (okButton != null) {
-                okButton.setDisable(!samplersLoaded);
+    private Dialog<Pair<String, String>> newDialog() {
+        ResourceBundle i18n = toolBox.getI18nBundle();
+
+        ComboBox<String> comboBox = new ComboBox<>();
+        comboBox.setEditable(false);
+        comboBox.setVisible(false);
+        comboBox.getSelectionModel()
+                .selectedItemProperty()
+                .addListener((obs) -> {
+                    String item = comboBox.getSelectionModel().getSelectedItem();
+                    log.atDebug().log(() -> "Sampler: " + item);
+                    // HACK To track selected sampler after combox is hidden: misbehaving Filter
+                    if (item != null) {
+                        lastSelectedSampler = item;
+                    }
+                });
+
+        ProgressIndicator loadingIndicator = new ProgressIndicator();
+        loadingIndicator.setMaxSize(24, 24);
+
+        TextField textField = new TextField();
+        String by = i18n.getString("buttons.sample.dialog.label.by");
+        String id = i18n.getString("buttons.sample.dialog.label.id");
+        textField.setPromptText(id);
+
+        // Stack the spinner and combobox in the same cell; spinner shown until data arrives.
+        GridPane grid = new GridPane();
+        grid.setPadding(new Insets(20, 10, 10, 10));
+        grid.setHgap(8);
+        grid.setVgap(8);
+        grid.add(new Label(by), 0, 0);
+        grid.add(new StackPane(loadingIndicator, comboBox), 1, 0);
+        grid.add(new Label(id), 0, 1);
+        grid.add(textField, 1, 1);
+
+        Dialog<Pair<String, String>> dialog = new Dialog<>();
+        dialog.setTitle(i18n.getString("buttons.sample.dialog.title"));
+        dialog.setHeaderText(i18n.getString("buttons.sample.dialog.header"));
+        dialog.setContentText(i18n.getString("buttons.sample.dialog.content"));
+        dialog.setGraphic(Icons.NATURE_PEOPLE.standardSize());
+        dialog.setResizable(true);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().setContent(grid);
+        dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
+        JFXUtilities.focusOnShown(dialog, () -> comboBox);
+        dialog.setResultConverter(dialogButton -> {
+            if (dialogButton == ButtonType.OK) {
+                return new Pair<>(lastSelectedSampler, textField.getText());
             }
-        }
+            return null;
+        });
+
+        // Keep OK disabled until the sampler list has finished loading.
+        var okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
+        okButton.setDisable(true);
+
+        getSamplers().thenAccept(names -> JFXUtilities.runOnFXThread(() -> {
+            if (names.isEmpty()) {
+                return; // loading failed and the user was warned; keep the spinner and OK disabled
+            }
+            new FilteredComboBoxDecorator<>(comboBox, FilteredComboBoxDecorator.STARTSWITH_IGNORE_SPACES);
+            comboBox.setItems(FXCollections.observableArrayList(names));
+            String concept = lastSelectedSampler == null ?
+                    toolBox.getAppConfig().getAppAnnotationSampleDefaultConcept() :
+                    lastSelectedSampler;
+            comboBox.getSelectionModel().select(concept);
+
+            loadingIndicator.setVisible(false);
+            comboBox.setVisible(true);
+            okButton.setDisable(false);
+
+            // Resize to fit the now-populated combobox if dialog is showing.
+            var scene = dialog.getDialogPane().getScene();
+            if (scene != null && scene.getWindow() != null && scene.getWindow().isShowing()) {
+                scene.getWindow().sizeToScene();
+            }
+        }));
+
         return dialog;
     }
 
@@ -116,88 +159,41 @@ public class SampleBC extends AbstractBC {
         eventBus.send(cmd2);
     }
 
-    private GridPane getDialogPane() {
-        if (dialogPane == null) {
-            dialogPane = new GridPane();
-            dialogPane.setPadding(new Insets(20, 10, 10, 10));
-            dialogPane.setHgap(8);
-            dialogPane.setVgap(8);
-
-            comboBox = new ComboBox<>();
-            comboBox.setEditable(false);
-            comboBox.setVisible(false);
-            comboBox.getSelectionModel()
-                    .selectedItemProperty()
-                    .addListener((obs) -> {
-                        String item = comboBox.getSelectionModel().getSelectedItem();
-                        log.atDebug().log(() -> "Sampler: " + item);
-                        // HACK To track selected sampler after combox is hidden: misbehaving Filter
-                        if (item != null) {
-                            lastSelectedSampler = item;
-                        }
-                    });
-
-            loadingIndicator = new ProgressIndicator();
-            loadingIndicator.setMaxSize(24, 24);
-
-            textField = new TextField();
-            String by = toolBox.getI18nBundle().getString("buttons.sample.dialog.label.by");
-            String id = toolBox.getI18nBundle().getString("buttons.sample.dialog.label.id");
-            textField.setPromptText(id);
-
-            // Stack the spinner and combobox in the same cell; spinner shown until data arrives.
-            var samplerContainer = new StackPane(loadingIndicator, comboBox);
-            dialogPane.add(new Label(by), 0, 0);
-            dialogPane.add(samplerContainer, 1, 0);
-            dialogPane.add(new Label(id), 0, 1);
-            dialogPane.add(textField, 1, 1);
-
-            loadSamplers();
+    /**
+     * The sampler names, loaded once. If the last load failed (empty list) it is tried again.
+     * Call on the JavaFX thread.
+     */
+    private CompletableFuture<List<String>> getSamplers() {
+        if (samplers == null || (samplers.isDone() && samplers.join().isEmpty())) {
+            samplers = loadSamplers();
         }
-        return dialogPane;
+        return samplers;
     }
 
-    private void loadSamplers() {
+    /** @return the sampler names, or an empty list (after warning the user) if they could not be loaded */
+    private CompletableFuture<List<String>> loadSamplers() {
         String defaultSampleConcept = toolBox.getAppConfig().getAppAnnotationSampleDefaultConcept();
         ResourceBundle i18n = toolBox.getI18nBundle();
         String title = i18n.getString("buttons.sample.dialog.title");
         String header = i18n.getString("buttons.sample.dialog.header");
         String content = i18n.getString("buttons.sample.warning.content");
 
-        toolBox.getServices()
+        return toolBox.getServices()
                 .conceptService()
                 .findPhylogenyDown(defaultSampleConcept)
-                .thenAccept(opt -> JFXUtilities.runOnFXThread(() -> {
+                .thenApply(opt -> {
                     if (opt.isPresent()) {
-                        var samplers = opt.get().flatten();
-                        new FilteredComboBoxDecorator<>(comboBox, FilteredComboBoxDecorator.STARTSWITH_IGNORE_SPACES);
-                        comboBox.setItems(FXCollections.observableArrayList(samplers));
-                        comboBox.getSelectionModel().select(defaultSampleConcept);
-
-                        loadingIndicator.setVisible(false);
-                        comboBox.setVisible(true);
-                        samplersLoaded = true;
-
-                        if (dialog != null) {
-                            var okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-                            if (okButton != null) {
-                                okButton.setDisable(false);
-                            }
-                            // Resize to fit the now-populated combobox if dialog is showing.
-                            var scene = dialog.getDialogPane().getScene();
-                            if (scene != null && scene.getWindow() != null && scene.getWindow().isShowing()) {
-                                scene.getWindow().sizeToScene();
-                            }
-                        }
-                    } else {
-                        toolBox.getEventBus().send(new ShowWarningAlert(title, header, content));
+                        return opt.get().flatten();
                     }
-                }))
+                    JFXUtilities.runOnFXThread(() ->
+                            toolBox.getEventBus().send(new ShowWarningAlert(title, header, content)));
+                    return List.<String>of();
+                })
                 .exceptionally(ex -> {
                     JFXUtilities.runOnFXThread(() ->
                             toolBox.getEventBus().send(new ShowExceptionAlert(title, header, content,
                                     ex instanceof Exception e ? e : new RuntimeException(ex))));
-                    return null;
+                    return List.of();
                 });
     }
 }

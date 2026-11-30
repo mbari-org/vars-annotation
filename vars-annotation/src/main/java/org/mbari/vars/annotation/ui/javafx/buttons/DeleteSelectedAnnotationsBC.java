@@ -26,22 +26,12 @@ public class DeleteSelectedAnnotationsBC {
 
     private final Button button;
     private final UIToolBox toolBox;
-    private Alert alert;
 
     // TODO register keyhandling using http://docs.oracle.com/javafx/2/api/javafx/scene/input/Mnemonic.html
     public DeleteSelectedAnnotationsBC(Button button, UIToolBox toolBox) {
         this.button = button;
         this.toolBox = toolBox;
-        ResourceBundle i18n = toolBox.getI18nBundle();
-        Platform.runLater(() -> {
-            alert = new Alert(Alert.AlertType.CONFIRMATION);
-            alert.setTitle(i18n.getString("buttons.delete.dialog.title"));
-            alert.setHeaderText(i18n.getString("buttons.delete.dialog.header"));
-            alert.getDialogPane()
-                    .getStylesheets()
-                    .addAll(toolBox.getStylesheets());
-            init();
-        });
+        Platform.runLater(this::init);
 
     }
 
@@ -78,9 +68,16 @@ public class DeleteSelectedAnnotationsBC {
         ResourceBundle i18n = toolBox.getI18nBundle();
         String content = i18n.getString("buttons.delete.dialog.content1") + " " +
                 count + " " + i18n.getString("buttons.delete.dialog.content2");
+        // A new alert each time rather than reusing one (#208)
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(i18n.getString("buttons.delete.dialog.title"));
+        alert.setHeaderText(i18n.getString("buttons.delete.dialog.header"));
         alert.setContentText(content);
+        alert.getDialogPane()
+                .getStylesheets()
+                .addAll(toolBox.getStylesheets());
         Optional<ButtonType> buttonType = alert.showAndWait();
-        if (buttonType.get() == ButtonType.OK) {
+        if (buttonType.orElse(ButtonType.CANCEL) == ButtonType.OK) {
             toolBox.getEventBus()
                     .send(new DeleteAnnotationsCmd(annotations));
         }

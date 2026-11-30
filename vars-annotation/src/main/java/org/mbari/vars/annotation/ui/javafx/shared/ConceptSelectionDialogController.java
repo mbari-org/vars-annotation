@@ -3,27 +3,44 @@ package org.mbari.vars.annotation.ui.javafx.shared;
 import io.reactivex.rxjava3.core.Observable;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.scene.control.*;
 import javafx.scene.layout.StackPane;
+import org.mbari.vars.annotation.etc.jdk.Loggers;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.messages.ReloadServicesMsg;
+import org.mbari.vars.annotation.ui.messages.ShowWarningAlert;
 import org.mbari.vars.annotation.ui.util.JFXUtilities;
 import org.mbari.vars.oni.sdk.r1.models.Concept;
 
+import java.util.List;
+import java.util.ResourceBundle;
+import java.util.concurrent.atomic.AtomicLong;
+
 /**
+ * Creates dialogs for picking a concept from the descendants of a root concept. Each call to
+ * {@link #newDialog()} returns a new dialog: closing a window and showing it again is linked to a
+ * JavaFX Metal crash on macOS (#208). This controller keeps what should outlive a single dialog:
+ * the concept names (loaded once per root concept) and the last concept the user picked.
+ *
  * @author Brian Schlining
  * @since 2017-09-19T10:39:00
  */
 public class ConceptSelectionDialogController {
 
-    private Dialog<String> dialog;
-    private ComboBox<String> comboBox;
-    private StackPane comboBoxContainer;
-    private ProgressIndicator loadingIndicator;
-    private volatile boolean loading = false;
     private final UIToolBox toolBox;
+    private final Loggers log = new Loggers(getClass());
+    private final AtomicLong latestLoad = new AtomicLong();
     private volatile String concept;
+
+    // The fields below are only used on the JavaFX thread
+    private boolean loading = false;
+    private List<String> concepts = List.of();
+    private String rootName;
+    private String lastSelection;
+    /** The dialog that is showing, so a load that finishes while it is open can fill it */
+    private View showing;
+
+    private record View(Dialog<String> dialog, ComboBox<String> comboBox, ProgressIndicator loadingIndicator) {}
 
     public ConceptSelectionDialogController(UIToolBox toolBox) {
         this.toolBox = toolBox;
@@ -44,93 +61,103 @@ public class ConceptSelectionDialogController {
         }
     }
 
-    public ComboBox<String> getComboBox() {
-        if (comboBox == null) {
-            comboBox = new ComboBox<>();
-            new FilteredComboBoxDecorator<>(comboBox,
-                    FilteredComboBoxDecorator.STARTSWITH_IGNORE_SPACES);
-        }
-        return comboBox;
-    }
+    /**
+     * Creates a new dialog filled with the cached concepts, with the last concept picked selected.
+     * Set the title, header, etc. on it, then show it. Call on the JavaFX thread.
+     */
+    public Dialog<String> newDialog() {
+        ComboBox<String> comboBox = new ComboBox<>();
+        new FilteredComboBoxDecorator<>(comboBox, FilteredComboBoxDecorator.STARTSWITH_IGNORE_SPACES);
+        ProgressIndicator loadingIndicator = new ProgressIndicator();
+        loadingIndicator.setMaxSize(24, 24);
 
-    private StackPane getComboBoxContainer() {
-        if (comboBoxContainer == null) {
-            loadingIndicator = new ProgressIndicator();
-            loadingIndicator.setMaxSize(24, 24);
-            var cb = getComboBox();
-            // Reflect whatever loading state was set before the dialog was first built.
-            cb.setVisible(!loading);
-            loadingIndicator.setVisible(loading);
-            comboBoxContainer = new StackPane(loadingIndicator, cb);
-        }
-        return comboBoxContainer;
-    }
+        Dialog<String> dialog = new Dialog<>();
+        dialog.setResizable(true);
+        DialogPane pane = dialog.getDialogPane();
+        pane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        pane.setContent(new StackPane(loadingIndicator, comboBox));
+        pane.getStylesheets().addAll(toolBox.getStylesheets());
+        JFXUtilities.focusOnShown(dialog, () -> comboBox);
+        dialog.setResultConverter(btn -> btn == ButtonType.OK ? comboBox.getValue() : null);
 
-    public Dialog<String> getDialog() {
-        if (dialog == null) {
-            dialog = new Dialog<>();
-            dialog.setResizable(true);
-            DialogPane pane = dialog.getDialogPane();
-            pane.getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-            pane.setContent(getComboBoxContainer());
-            pane.getStylesheets().addAll(toolBox.getStylesheets());
-            JFXUtilities.focusOnShown(dialog, this::getComboBox);
-            dialog.setResultConverter(btn -> {
-                if (btn == ButtonType.OK) {
-                    return getComboBox().getValue();
-                }
-                return null;
-            });
-            // Keep OK disabled while concepts are still loading.
-            var okButton = (Button) pane.lookupButton(ButtonType.OK);
-            if (okButton != null) {
-                okButton.setDisable(loading);
+        View view = new View(dialog, comboBox, loadingIndicator);
+        fill(view);
+        dialog.setOnShowing(e -> showing = view);
+        dialog.setOnHidden(e -> {
+            String value = comboBox.getValue();
+            if (value != null) {
+                lastSelection = value;
             }
-        }
+            if (showing == view) {
+                showing = null;
+            }
+        });
         return dialog;
     }
 
-    private void refresh() {
-        if (concept == null) return;
+    /** Shows the spinner while loading, otherwise the concepts. OK is disabled while loading. */
+    private void fill(View view) {
+        view.comboBox().setVisible(!loading);
+        view.loadingIndicator().setVisible(loading);
+        var okButton = (Button) view.dialog().getDialogPane().lookupButton(ButtonType.OK);
+        if (okButton != null) {
+            okButton.setDisable(loading);
+        }
+        if (!loading) {
+            view.comboBox().setItems(FXCollections.observableArrayList(concepts));
+            String selection = lastSelection != null && concepts.contains(lastSelection) ? lastSelection : rootName;
+            if (selection != null) {
+                view.comboBox().getSelectionModel().select(selection);
+            }
+        }
+    }
 
-        loading = true;
-        // Show spinner on the FX thread if the container has already been built.
+    private void refresh() {
+        String c = concept;
+        if (c == null) return;
+
+        // Only the latest load may update the UI; an older one that finishes later is ignored
+        long load = latestLoad.incrementAndGet();
+
         Platform.runLater(() -> {
-            if (comboBoxContainer != null) {
-                getComboBox().setVisible(false);
-                loadingIndicator.setVisible(true);
-            }
-            if (dialog != null) {
-                var okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-                if (okButton != null) okButton.setDisable(true);
-            }
+            loading = true;
+            if (showing != null) fill(showing);
         });
 
         toolBox.getServices()
                 .conceptService()
-                .findPhylogenyDown(concept)
-                .thenAccept(opt -> Platform.runLater(() -> {
+                .findPhylogenyDown(c)
+                .whenComplete((opt, ex) -> Platform.runLater(() -> {
+                    if (load != latestLoad.get()) {
+                        return;
+                    }
                     loading = false;
-                    ComboBox<String> cb = getComboBox();
-                    if (opt.isPresent()) {
-                        Concept c = opt.get();
-                        ObservableList<String> concepts = FXCollections.observableArrayList(c.flatten());
-                        cb.setItems(concepts);
-                        cb.getSelectionModel().select(c.getName());
-                    } else {
-                        cb.setItems(FXCollections.emptyObservableList());
+                    List<String> names = ex == null ? opt.map(Concept::flatten).orElse(List.of()) : List.of();
+                    if (names.isEmpty()) {
+                        // Failed, the root wasn't found, or it has no concepts. Keep whatever was
+                        // loaded before so the dialog stays usable, and tell the user.
+                        if (ex != null) {
+                            log.atWarn().withCause(ex).log("Failed to load the descendants of " + c);
+                        }
+                        else {
+                            log.atWarn().log("No concepts found for " + c);
+                        }
+                        ResourceBundle i18n = toolBox.getI18nBundle();
+                        toolBox.getEventBus().send(new ShowWarningAlert(
+                                i18n.getString("conceptselection.warning.title"),
+                                i18n.getString("conceptselection.warning.header"),
+                                i18n.getString("conceptselection.warning.content") + " " + c));
                     }
-
-                    if (comboBoxContainer != null) {
-                        loadingIndicator.setVisible(false);
-                        cb.setVisible(true);
+                    else {
+                        concepts = names;
+                        rootName = opt.get().getName();
+                        lastSelection = null; // a new root, so start from it
                     }
-                    if (dialog != null) {
-                        var okButton = (Button) dialog.getDialogPane().lookupButton(ButtonType.OK);
-                        if (okButton != null) okButton.setDisable(false);
-                        var scene = dialog.getDialogPane().getScene();
-                        if (scene != null && scene.getWindow() != null && scene.getWindow().isShowing()) {
-                            scene.getWindow().sizeToScene();
+                    if (showing != null) {
+                        fill(showing);
+                        var window = showing.dialog().getDialogPane().getScene().getWindow();
+                        if (window != null && window.isShowing()) {
+                            window.sizeToScene();
                         }
                     }
                 }));

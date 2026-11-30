@@ -24,7 +24,6 @@ import java.util.stream.Collectors;
  */
 public class OldReferenceNumberBC extends AbstractBC {
 
-    private ChoiceDialog<String> dialog;
     private final String associationKey;
     private final CachedReferenceNumberDecorator decorator;
 
@@ -80,9 +79,8 @@ public class OldReferenceNumberBC extends AbstractBC {
 
     private void updateUI(List<Annotation> selected, List<String> refNums) {
         Platform.runLater(() -> {
-            ChoiceDialog<String> dlg = getDialog();
-            dlg.getItems().clear();
             if (!refNums.isEmpty()) {
+                ChoiceDialog<String> dlg = newDialog();
                 dlg.getItems().addAll(refNums);
                 dlg.setSelectedItem(refNums.get(refNums.size() - 1));
                 Optional<String> integer = dlg.showAndWait();
@@ -95,21 +93,22 @@ public class OldReferenceNumberBC extends AbstractBC {
         });
     }
 
-    private ChoiceDialog<String> getDialog() {
-        if (dialog == null) {
-            ResourceBundle i18n = toolBox.getI18nBundle();
-//            Text icon = iconFactory.createIcon(MaterialIcon.EXPOSURE_NEG_1, "30px");
-            Text icon = Icons.EXPOSURE_NEG_1.standardSize();
-            dialog = new ChoiceDialog<>();
-            dialog.initOwner(toolBox.getPrimaryStage());
-            dialog.setTitle(i18n.getString("buttons.oldnumber.dialog.title"));
-            dialog.setHeaderText(i18n.getString("buttons.oldnumber.dialog.header"));
-            dialog.setContentText(i18n.getString("buttons.oldnumber.dialog.content"));
-            dialog.setGraphic(icon);
-            dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
-            // ChoiceDialog doesn't expose its ComboBox, so look it up
-            JFXUtilities.focusOnShown(dialog, () -> dialog.getDialogPane().lookup(".combo-box"));
-        }
+    /**
+     * Builds a new dialog for each use rather than reusing one (#208). Its choices are set on
+     * every use anyway, so there is no state to carry over.
+     */
+    private ChoiceDialog<String> newDialog() {
+        ResourceBundle i18n = toolBox.getI18nBundle();
+        Text icon = Icons.EXPOSURE_NEG_1.standardSize();
+        ChoiceDialog<String> dialog = new ChoiceDialog<>();
+        dialog.initOwner(toolBox.getPrimaryStage());
+        dialog.setTitle(i18n.getString("buttons.oldnumber.dialog.title"));
+        dialog.setHeaderText(i18n.getString("buttons.oldnumber.dialog.header"));
+        dialog.setContentText(i18n.getString("buttons.oldnumber.dialog.content"));
+        dialog.setGraphic(icon);
+        dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
+        // ChoiceDialog doesn't expose its ComboBox, so look it up
+        JFXUtilities.focusOnShown(dialog, () -> dialog.getDialogPane().lookup(".combo-box"));
         return dialog;
     }
 

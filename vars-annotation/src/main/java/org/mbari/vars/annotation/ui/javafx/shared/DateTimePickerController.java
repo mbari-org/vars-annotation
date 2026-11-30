@@ -30,11 +30,8 @@ public class DateTimePickerController {
         ObjectBinding<Instant> dateBinding = Bindings.createObjectBinding(
                 this::getTimestamp, datePicker.valueProperty());
 
-//        ObjectBinding<Instant> timeBinding = Bindings.createObjectBinding(
-//                this::getTimestamp, timePicker.valueProperty());
-
         timestampProperty.bind(dateBinding);
-//        timestampProperty.bind(timeBinding);
+
 
     }
 
@@ -46,9 +43,6 @@ public class DateTimePickerController {
         return datePicker;
     }
 
-//    public JFXTimePicker getTimePicker() {
-//        return timePicker;
-//    }
 
     public HBox getRoot() {
         return root;
@@ -56,7 +50,6 @@ public class DateTimePickerController {
 
     public Instant getTimestamp() {
         LocalDate localDate = datePicker.getValue();
-//        LocalTime localTime = timePicker.getValue();
         return LocalDateTime.of(localDate, LocalTime.now())
                 .toInstant(OffsetDateTime.now().getOffset());
     }
@@ -64,7 +57,6 @@ public class DateTimePickerController {
     public void setTimestamp(Instant timestamp) {
         LocalDateTime localDateTime = timestamp.atZone(ZoneId.systemDefault()).toLocalDateTime();
         datePicker.setValue(localDateTime.toLocalDate());
-//        timePicker.setValue(localDateTime.toLocalTime());
     }
 
 

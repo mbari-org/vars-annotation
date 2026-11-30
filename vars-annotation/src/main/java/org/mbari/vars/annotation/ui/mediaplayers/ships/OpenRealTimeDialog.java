@@ -34,7 +34,7 @@ public class OpenRealTimeDialog extends Dialog<MediaParams> {
                         .getSelectionModel()
                         .getSelectedItem();
                 String sn = controller.getSequenceNumberTextField().getText();
-                if (cameraId != null && sn != null) {
+                if (cameraId != null && !cameraId.isBlank() && sn != null && !sn.isBlank()) {
                     mediaParams = new MediaParams(cameraId, Long.parseLong(sn));
                 }
             }
