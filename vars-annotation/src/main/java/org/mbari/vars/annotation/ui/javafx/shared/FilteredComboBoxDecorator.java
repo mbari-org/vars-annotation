@@ -9,6 +9,7 @@ import javafx.collections.transformation.FilteredList;
 import javafx.event.Event;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ListCell;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.SingleSelectionModel;
 import javafx.scene.control.Tooltip;
 import javafx.scene.control.skin.ComboBoxListViewSkin;
@@ -30,6 +31,7 @@ public class FilteredComboBoxDecorator<T>  {
 
     private final Loggers log = new Loggers(getClass());
     private static final String EMPTY = "";
+    private static final double MIN_TOOLTIP_WIDTH = 250;
     private final StringProperty filter = new SimpleStringProperty(EMPTY);
     private AutoCompleteComparator<T> comparator;
     private final ObservableList<T> backingItems = FXCollections.observableArrayList();
@@ -227,6 +229,16 @@ public class FilteredComboBoxDecorator<T>  {
 
     private void showTooltip() {
         if (!comboBox.getTooltip().isShowing()) {
+            // The tooltip is its own native window. Give it a fixed width so it doesn't resize as the
+            // filter text grows: on macOS each resize replaces the window's Metal frame buffer, and
+            // JavaFX's Metal pipeline can crash rendering into the old one (issue #208). Long filters
+            // get a leading ellipsis so the most recently typed characters stay visible.
+            Tooltip tooltip = comboBox.getTooltip();
+            double width = Math.max(comboBox.getWidth(), MIN_TOOLTIP_WIDTH);
+            tooltip.setMinWidth(width);
+            tooltip.setPrefWidth(width);
+            tooltip.setMaxWidth(width);
+            tooltip.setTextOverrun(OverrunStyle.LEADING_ELLIPSIS);
             Window stage = comboBox.getScene().getWindow();
             double posX = stage.getX() +
                     comboBox.localToScene(comboBox.getBoundsInLocal()).getMinX() + 4;
