@@ -297,6 +297,16 @@ val runtimeJvmArgs = arrayListOf(
     "--add-reads", "vars.annotation.merged.module=java.desktop"
 )
 
+// Use the OpenGL (ES2) pipeline on macOS instead of Metal, which JavaFX uses by default. The
+// Metal pipeline crashes intermittently (EXC_BAD_ACCESS in MTLContext.nUpdateRenderTarget on the
+// QuantumRenderer thread). It happens most often while typing in the concept combo boxes, which
+// keep showing, hiding and resizing popup windows (see issue #208). Remove this once JavaFX fixes
+// the Metal pipeline.
+if (platform == "mac") {
+    devJvmArgs.add("-Dprism.order=es2")
+    runtimeJvmArgs.add("-Dprism.order=es2")
+}
+
 // This fixes SSL issues when using self-signed certs on macOS, but it also causes issues with some 
 // otehr set ups, like MBARI's
 // if (platform == "mac") {
