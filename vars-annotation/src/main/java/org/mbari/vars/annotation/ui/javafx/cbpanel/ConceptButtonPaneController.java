@@ -10,17 +10,13 @@ import org.mbari.vars.annotation.etc.rxjava.EventBus;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.messages.*;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
-import org.mbari.vars.oni.sdk.r1.ConceptService;
 
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.BinaryOperator;
-import java.util.function.Function;
+
 import java.util.prefs.Preferences;
-import java.util.stream.Collectors;
+
 import java.util.stream.IntStream;
 
 /**

@@ -26,22 +26,19 @@ import org.mbari.vars.annotation.ui.events.UserAddedEvent;
 import org.mbari.vars.annotation.ui.events.UserChangedEvent;
 import org.mbari.vars.annotation.ui.javafx.mediadialog.MediaDescriptionEditorPane2Controller;
 import org.mbari.vars.annotation.ui.javafx.mlstage.MachineLearningStageController;
-import org.mbari.vars.annotation.ui.mediaplayers.ships.MediaParams;
 import org.mbari.vars.annotation.ui.mediaplayers.ships.OpenRealTimeDialog;
 import org.mbari.vars.annotation.ui.mediaplayers.ships.OpenRealTimeService;
-import org.mbari.vars.annotation.ui.mediaplayers.vcr.OpenTapeDialog;
 import org.mbari.vars.annotation.ui.messages.*;
 import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
 import org.mbari.vars.vampiresquid.sdk.r1.models.Media;
 import org.mbari.vars.oni.sdk.r1.models.User;
 import org.mbari.vars.annosaurus.sdk.r1.AnnotationService;
 import org.mbari.vars.annotation.ui.services.FileBrowsingDecorator;
-import org.mbari.vars.annotation.ui.javafx.annotable.AnnotationTableController;
 import org.mbari.vars.annotation.ui.javafx.cbpanel.ConceptButtonPanesController;
 import org.mbari.vars.annotation.ui.javafx.concepttree.SearchTreePaneController;
 import org.mbari.vars.annotation.ui.javafx.deployeditor.AnnotationViewController;
 import org.mbari.vars.annotation.ui.javafx.mediadialog.MediaPaneController;
-import org.mbari.vars.annotation.ui.javafx.mediadialog.SelectMediaDialog;
+import org.mbari.vars.annotation.ui.javafx.mediadialog.SelectMediaDialogController;
 import org.mbari.vars.annotation.ui.javafx.prefs.PreferencesDialogController;
 import org.mbari.vars.annotation.ui.javafx.shared.FilteredComboBoxDecorator;
 import org.mbari.vars.annotation.ui.javafx.userdialog.CreateUserDialog;
@@ -52,7 +49,6 @@ import org.mbari.vars.annotation.etc.jdk.Loggers;
 
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicScrollBarUI;
-import java.awt.*;
 import java.util.*;
 import java.util.List;
 import java.util.prefs.Preferences;
@@ -81,16 +77,14 @@ public class AppPaneController {
     private CheckBox showCurrentGroupOnlyCheckBox;
     private PopOver openPopOver;
     private StatusBar utilityPane;
-    private final ImageViewController2 imageViewController;
+    private final ImageViewController imageViewController;
     private final PreferencesDialogController preferencesDialogController;
-    private final SelectMediaDialog selectMediaDialog;
-    private final OpenRealTimeDialog realTimeDialog;
-    private final OpenTapeDialog tapeDialog;
-    private ControlsPaneController controlsPaneController;
-    private MediaPaneController mediaPaneController;
-    private MediaDescriptionEditorPane2Controller mediaDescriptionEditorPaneController;
-    private BulkEditorPaneController bulkEditorPaneController;
-    private AncillaryDataPaneController ancillaryDataPaneController;
+    private final SelectMediaDialogController selectMediaDialogController;
+    private final ControlsPaneController controlsPaneController;
+    private final MediaPaneController mediaPaneController;
+    private final MediaDescriptionEditorPane2Controller mediaDescriptionEditorPaneController;
+    private final BulkEditorPaneController bulkEditorPaneController;
+    private final AncillaryDataPaneController ancillaryDataPaneController;
 //    private RectLabelStageController rectLabelStageController;
 //    private IFXStageController ifxStageController;
     private final AnnotationViewController annotationViewController;
@@ -111,29 +105,12 @@ public class AppPaneController {
 
     public AppPaneController(UIToolBox toolBox) {
         this.toolBox = toolBox;
-        selectMediaDialog = new SelectMediaDialog(toolBox,
-                toolBox.getI18nBundle());
-        selectMediaDialog.getDialogPane()
-                .getStylesheets()
-                .addAll(toolBox.getStylesheets());
-        selectMediaDialog.initOwner(toolBox.getPrimaryStage());
-
-        realTimeDialog = new OpenRealTimeDialog(toolBox.getI18nBundle());
-        realTimeDialog.getDialogPane()
-                .getStylesheets()
-                .addAll(toolBox.getStylesheets());
-        realTimeDialog.initOwner(toolBox.getPrimaryStage());
-
-        tapeDialog = new OpenTapeDialog(toolBox.getI18nBundle());
-        tapeDialog.getDialogPane()
-                .getStylesheets()
-                .addAll(toolBox.getStylesheets());
-        tapeDialog.initOwner(toolBox.getPrimaryStage());
+        selectMediaDialogController = new SelectMediaDialogController(toolBox);
 
 //        annotationTableController = new AnnotationTableController(toolBox);
         annotationTableController = new JXAnnotationTableController(toolBox);
         preferencesDialogController = new PreferencesDialogController(toolBox);
-        imageViewController = new ImageViewController2(toolBox);
+        imageViewController = new ImageViewController(toolBox);
         controlsPaneController = new ControlsPaneController(toolBox);
         mediaPaneController = MediaPaneController.newInstance();
         mediaDescriptionEditorPaneController = new MediaDescriptionEditorPane2Controller(toolBox);
@@ -485,8 +462,7 @@ public class AppPaneController {
             Button remoteButton = new Button(null, remoteIcon);
             remoteButton.setTooltip(new Tooltip(i18n.getString("apppane.button.open.remote")));
             remoteButton.setOnAction(e -> {
-                Optional<Media> media = selectMediaDialog.showAndWait();
-                selectMediaDialog.clear();
+                Optional<Media> media = selectMediaDialogController.showAndWait(toolBox.getPrimaryStage());
                 media.ifPresent(m -> toolBox.getEventBus().send(new MediaChangedEvent(null, m)));
             });
 
@@ -501,13 +477,17 @@ public class AppPaneController {
             Button realtimeButton = new Button(null, realtimeIcon);
             realtimeButton.setTooltip(new Tooltip(i18n.getString("apppane.button.open.realtime")));
             realtimeButton.setOnAction(e -> {
-                realTimeDialog.refresh();
-                Optional<MediaParams> opt = realTimeDialog.showAndWait();
-                opt.ifPresent(mediaParams -> {
-                    OpenRealTimeService rts = new OpenRealTimeService(toolBox);
-                    rts.open(mediaParams);
-                });
-
+                // A new dialog each time: closing a reused window and showing it again is
+                // linked to a JavaFX Metal crash on macOS (#208). refresh() resets every
+                // field anyway, so nothing carries over between uses.
+                OpenRealTimeDialog dialog = new OpenRealTimeDialog(i18n);
+                dialog.getDialogPane()
+                        .getStylesheets()
+                        .addAll(toolBox.getStylesheets());
+                dialog.initOwner(toolBox.getPrimaryStage());
+                dialog.refresh();
+                dialog.showAndWait()
+                        .ifPresent(mediaParams -> new OpenRealTimeService(toolBox).open(mediaParams));
             });
 
             VBox vbox = new VBox(remoteButton, localButton, realtimeButton);

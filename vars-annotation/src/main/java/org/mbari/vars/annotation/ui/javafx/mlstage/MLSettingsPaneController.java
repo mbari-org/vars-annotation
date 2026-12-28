@@ -9,8 +9,8 @@ import org.mbari.vars.annotation.ui.Initializer;
 import org.mbari.vars.annotation.ui.mediaplayers.SettingsPane;
 import org.mbari.vars.annotation.ui.util.FXMLUtils;
 
-import java.net.MalformedURLException;
-import java.net.URL;
+
+import java.net.URI;
 import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.prefs.Preferences;
@@ -28,7 +28,7 @@ public class MLSettingsPaneController implements SettingsPane {
 
     private String name;
     private final Loggers log = new Loggers(getClass());
-    private Preferences prefs = Preferences.userNodeForPackage(getClass());
+    private final Preferences prefs = Preferences.userNodeForPackage(getClass());
     public static final String REMOTE_URL="ml-remote-url";
 
     @FXML
@@ -45,10 +45,10 @@ public class MLSettingsPaneController implements SettingsPane {
     @Override
     public void save() {
         try {
-            var url = new URL(urlTextField.getText());
-            prefs.put(REMOTE_URL, url.toExternalForm());
+            var url = URI.create(urlTextField.getText());
+            prefs.put(REMOTE_URL, url.toString());
         }
-        catch (MalformedURLException e) {
+        catch (IllegalArgumentException e) {
             log.atWarn().withCause(e).log("Failed to save ML endpoint setting to preferences");
         }
     }

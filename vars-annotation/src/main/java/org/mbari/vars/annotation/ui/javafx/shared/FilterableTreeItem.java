@@ -23,18 +23,15 @@ public class FilterableTreeItem<T> extends TreeItem<T> {
     public FilterableTreeItem(T value) {
         super(value);
 
-        filteredChildren.predicateProperty().bind(Bindings.createObjectBinding(() -> {
-            Predicate<TreeItem<T>> p = child -> {
-                if (child instanceof FilterableTreeItem) {
-                    ((FilterableTreeItem<T>) child).predicateProperty().set(predicate.get());
-                }
-                if (predicate.get() == null || !child.getChildren().isEmpty()) {
-                    return true;
-                }
-                return predicate.get().test(child.getValue());
-            };
-            return p;
-        } , predicate));
+        filteredChildren.predicateProperty().bind(Bindings.createObjectBinding(() -> child -> {
+            if (child instanceof FilterableTreeItem) {
+                ((FilterableTreeItem<T>) child).predicateProperty().set(predicate.get());
+            }
+            if (predicate.get() == null || !child.getChildren().isEmpty()) {
+                return true;
+            }
+            return predicate.get().test(child.getValue());
+        }, predicate));
 
         filteredChildren.addListener((ListChangeListener<TreeItem<T>>) c -> {
             while (c.next()) {

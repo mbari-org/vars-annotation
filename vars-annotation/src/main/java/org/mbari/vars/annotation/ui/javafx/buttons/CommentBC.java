@@ -22,7 +22,6 @@ import java.util.ResourceBundle;
  */
 public class CommentBC extends AbstractBC {
 
-    private TextInputDialog dialog;
     private final String commentLinkName;
 
     public CommentBC(Button button, UIToolBox toolBox) {
@@ -38,34 +37,34 @@ public class CommentBC extends AbstractBC {
 
     }
 
-    private TextInputDialog getDialog() {
-        if (dialog == null) {
-            ResourceBundle i18n = toolBox.getI18nBundle();
-//            Text icon = iconFactory.createIcon(MaterialIcon.INSERT_COMMENT, "30px");
-            Text icon = Icons.INSERT_COMMENT.standardSize();
-            dialog = new TextInputDialog();
-            dialog.setTitle(i18n.getString("buttons.comment.dialog.title"));
-            dialog.setHeaderText(i18n.getString("buttons.comment.dialog.header"));
-            dialog.setContentText(i18n.getString("buttons.comment.dialog.content"));
-            dialog.setGraphic(icon);
-            dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
-            dialog.setResizable(true);
-            JFXUtilities.focusOnShown(dialog, dialog::getEditor);
-        }
+    /**
+     * Builds a new dialog for each use rather than reusing one: closing a window and showing it
+     * again is linked to a JavaFX Metal crash on macOS (#208). The dialog starts empty each time,
+     * so there is no state to carry over.
+     */
+    private TextInputDialog newDialog() {
+        ResourceBundle i18n = toolBox.getI18nBundle();
+        Text icon = Icons.INSERT_COMMENT.standardSize();
+        TextInputDialog dialog = new TextInputDialog();
+        dialog.setTitle(i18n.getString("buttons.comment.dialog.title"));
+        dialog.setHeaderText(i18n.getString("buttons.comment.dialog.header"));
+        dialog.setContentText(i18n.getString("buttons.comment.dialog.content"));
+        dialog.setGraphic(icon);
+        dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
+        dialog.setResizable(true);
+        JFXUtilities.focusOnShown(dialog, dialog::getEditor);
         return dialog;
     }
 
     protected void apply() {
         List<Annotation> annotations = new ArrayList<>(toolBox.getData().getSelectedAnnotations());
         JFXUtilities.runOnFXThread(() -> {
-            TextInputDialog dialog = getDialog();
-            Optional<String> s = dialog.showAndWait();
+            Optional<String> s = newDialog().showAndWait();
             s.ifPresent(comment -> {
                 Association a = new Association(commentLinkName, Association.VALUE_SELF, comment);
                 toolBox.getEventBus()
                         .send(new CreateAssociationsCmd(a, annotations));
             });
-            dialog.getEditor().setText(null);
         });
 
 

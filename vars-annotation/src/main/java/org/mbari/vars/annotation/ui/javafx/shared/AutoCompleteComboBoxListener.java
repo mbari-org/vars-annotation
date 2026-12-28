@@ -28,9 +28,7 @@ public class AutoCompleteComboBoxListener<T> implements EventHandler<KeyEvent> {
         this.transform = transform;
 
         data = comboBox.getItems();
-        comboBox.itemsProperty().addListener((obs, oldv, newv) -> {
-            data = newv;
-        });
+        comboBox.itemsProperty().addListener((obs, oldv, newv) -> data = newv);
 
         this.comboBox.setEditable(true);
         this.comboBox.setOnKeyPressed(e -> comboBox.hide());
@@ -87,7 +85,7 @@ public class AutoCompleteComboBoxListener<T> implements EventHandler<KeyEvent> {
         if (event.getCode() == KeyCode.ENTER
                 || event.getCode() == KeyCode.ESCAPE) {
             if (!list.isEmpty()) {
-                comboBox.getEditor().setText(transform.apply(list.get(0)));
+                comboBox.getEditor().setText(transform.apply(list.getFirst()));
                 comboBox.getSelectionModel().select(0);
                 comboBox.hide();
             }

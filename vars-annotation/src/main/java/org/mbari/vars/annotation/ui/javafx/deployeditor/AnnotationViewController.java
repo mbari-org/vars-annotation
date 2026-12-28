@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.controlsfx.control.StatusBar;
@@ -40,7 +41,11 @@ public class AnnotationViewController {
 
     private final Loggers log = new Loggers(getClass());
     private final UIToolBox toolBox;
+    /** The open window, or null when it is closed */
     private Stage stage;
+    private BorderPane contentPane;
+    /** Where the last window was, so the next one opens in the same place (null until one closes) */
+    private Double lastX, lastY;
     private AnnotationTableController tableController;
     private BulkEditorPaneController bulkEditorPaneController;
     private StatusBar statusBar;
@@ -70,45 +75,78 @@ public class AnnotationViewController {
 
     }
 
+    /**
+     * Opens the window, or leaves it as it is if it is already open. A new window is created each
+     * time: closing a window and showing it again is linked to a JavaFX Metal crash on macOS
+     * (#208). The contents (table, bulk editor, status bar) are created once and moved into each
+     * new window, so their settings and event subscriptions carry over.
+     */
     public void show() {
-        getStage().show();
+        if (stage == null) {
+            stage = newStage();
+        }
+        stage.show();
         setDisabled(false);
     }
 
+    /**
+     * Closes the window, if it is open
+     */
     public void hide() {
-        getStage().close();
-        setDisabled(true);
+        if (stage != null) {
+            stage.close(); // onHidden does the rest
+        }
     }
 
-    public Stage getStage() {
-        if (stage == null) {
-            stage = new Stage();
-            BorderPane pane = new BorderPane(getTableController().getTableView());
-            pane.setBottom(getStatusBar());
-            VBox bulkEditorPane = getBulkEditorPaneController().getRoot();
-            pane.setTop(bulkEditorPane);
-            BorderPane.setAlignment(bulkEditorPane, Pos.CENTER);
-            Scene scene = new Scene(pane);
-            scene.getStylesheets()
-                    .addAll(toolBox.getStylesheets());
-            stage.setScene(scene);
+    private Stage newStage() {
+        Stage s = new Stage();
+        // The contents get a new parent in each window, as a node can only be in one scene
+        StackPane root = new StackPane(getContentPane());
+        Scene scene = new Scene(root);
+        scene.getStylesheets()
+                .addAll(toolBox.getStylesheets());
+        s.setScene(scene);
 
-            // --- Set stage size from user preferences
-            final Class clazz = getClass();
-            JFXUtilities.loadStageSize(stage, clazz);
-
-            stage.setOnCloseRequest(evt -> {
-                JFXUtilities.saveStageSize(stage, clazz);
-                hide();
-            });
-
-            stage.focusedProperty().addListener((obs, oldv, newv) -> {
-                JFXUtilities.saveStageSize(stage, clazz);
-            });
-
-
+        // --- Set stage size from user preferences
+        final Class<?> clazz = getClass();
+        JFXUtilities.loadStageSize(s, clazz);
+        if (lastX != null && lastY != null) {
+            s.setX(lastX);
+            s.setY(lastY);
         }
-        return stage;
+
+        s.setOnCloseRequest(evt -> JFXUtilities.saveStageSize(s, clazz));
+
+        s.focusedProperty().addListener((obs, oldv, newv) -> {
+            JFXUtilities.saveStageSize(s, clazz);
+        });
+
+        // However it was closed: forget this window and let go of the contents so the next
+        // window can take them
+        s.setOnHidden(evt -> {
+            lastX = s.getX();
+            lastY = s.getY();
+            root.getChildren().clear();
+            if (stage == s) {
+                stage = null;
+            }
+            setDisabled(true);
+        });
+        return s;
+    }
+
+    /**
+     * The window's contents, created once and reused by every window
+     */
+    private BorderPane getContentPane() {
+        if (contentPane == null) {
+            contentPane = new BorderPane(getTableController().getTableView());
+            contentPane.setBottom(getStatusBar());
+            VBox bulkEditorPane = getBulkEditorPaneController().getRoot();
+            contentPane.setTop(bulkEditorPane);
+            BorderPane.setAlignment(bulkEditorPane, Pos.CENTER);
+        }
+        return contentPane;
     }
 
     public StatusBar getStatusBar() {
@@ -220,6 +258,7 @@ public class AnnotationViewController {
 
     private void disable() {
         disposables.forEach(Disposable::dispose);
+        disposables.clear();
         loadMedia(null);
     }
 

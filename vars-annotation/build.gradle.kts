@@ -83,17 +83,17 @@ configurations.all {
 val annosaurusSdkVersion = "0.1.0"
 val caffeineVersion = "3.3.1"
 val configVersion = "1.4.10"
-val controlsFxVersion = "11.2.6"
+val controlsFxVersion = "11.2.7"
 val gsonVersion = "2.15.0"
 // Do NOT upgrade ikonli version without also upgrading imgfx version, otherwise icons won't render in the app.
 val ikonliVersion = "12.4.0"
 val imgfxVersion = "0.0.20"
 val jeromqVersion = "0.6.0"
-val logbackVersion = "1.6.7"
+val logbackVersion = "1.6.8"
 val mbariCommonsVersion = "0.0.8"
 val methanolVersion = "1.9.0"
 val okhttpLoggingInterceptorVersion = "3.14.9"
-val oniSdkVersion = "0.0.12"
+val oniSdkVersion = "0.0.14"
 val razielSdkVersion = "0.0.8"
 val slf4jVersion = "2.0.20"
 val swingxVersion = "1.6.5-1"
@@ -263,19 +263,49 @@ val devJvmArgs = arrayListOf(
     "-Xms1g"
 )
 
+// Where the JVM writes its fatal error (hs_err) log, in the OS's temp directory. The
+// jpackage launcher expands ${VAR} environment variables in java options at launch time
+// (HotSpot itself can't), so these resolve on the user's machine, not the build machine.
+// The "\$" keeps Kotlin from interpolating them at build time. %p is the process id.
+val hsErrFileName = "vars-annotation_hs_err_pid%p.log"
+val hsErrFile = when (platform) {
+    "mac" -> "\${TMPDIR}$hsErrFileName"      // per-user temp dir; TMPDIR ends with "/"
+    "win" -> "\${TEMP}/$hsErrFileName"       // %TEMP%, e.g. C:\Users\<user>\AppData\Local\Temp
+    else -> "/tmp/$hsErrFileName"            // TMPDIR is often unset on Linux
+}
+
 // JVM args for jpackaged application (uses merged module)
 val runtimeJvmArgs = arrayListOf(
     "-Djdk.httpclient.HttpClient.log=requests,headers,content",
     "-XX:+TieredCompilation",
     "-XX:TieredStopAtLevel=1",
     "-Xms1g",
+    // Diagnostics for crash reports (see issue #208). An OutOfMemoryError otherwise kills a
+    // thread silently; this turns it into a fatal error that writes an hs_err log. ErrorFile
+    // puts that log in the temp dir (the default is the launch directory, if writable).
+    "-XX:+CrashOnOutOfMemoryError",
+    "-XX:ErrorFile=$hsErrFile",
     "--enable-native-access=javafx.graphics",
+    // Resolve jdk.unsupported at startup. jlink puts it in the image (see jlink options), but Gson
+    // only has `requires static jdk.unsupported`, which never causes resolution, so without this
+    // Gson can't reach sun.misc.Unsafe and annotations fail to load.
+    "--add-modules", "jdk.unsupported",
     "--add-opens", "java.base/java.lang.invoke=vars.annotation.merged.module",
     "--add-reads", "vars.annotation.merged.module=org.slf4j",
     "--add-reads", "vars.annotation.merged.module=com.google.gson",
     "--add-reads", "vars.annotation.merged.module=java.logging",
     "--add-reads", "vars.annotation.merged.module=java.desktop"
 )
+
+// Use the OpenGL (ES2) pipeline on macOS instead of Metal, which JavaFX uses by default. The
+// Metal pipeline crashes intermittently (EXC_BAD_ACCESS in MTLContext.nUpdateRenderTarget on the
+// QuantumRenderer thread). It happens most often while typing in the concept combo boxes, which
+// keep showing, hiding and resizing popup windows (see issue #208). Remove this once JavaFX fixes
+// the Metal pipeline.
+if (platform == "mac") {
+    devJvmArgs.add("-Dprism.order=es2")
+    runtimeJvmArgs.add("-Dprism.order=es2")
+}
 
 // This fixes SSL issues when using self-signed certs on macOS, but it also causes issues with some 
 // otehr set ups, like MBARI's
@@ -352,8 +382,17 @@ jlink {
     // Use the configured Java toolchain
     javaHome.set(project.javaToolchains.launcherFor(java.toolchain).get().metadata.installationPath.asFile)
 
+    // Gson falls back to sun.misc.Unsafe to instantiate classes without a no-args constructor
+    // (e.g. the SDK's AnnotationCount). That lives in jdk.unsupported, which jlink only includes
+    // if something requires it; without it annotations silently fail to load in the packaged app.
+    // Added to the image via --add-modules (and resolved at runtime via runtimeJvmArgs) rather than
+    // mergedModule { requires(...) }: on Windows jdeps already
+    // detects jdk.unsupported (swingx's Windows L&F), so an explicit requires produced a
+    // "duplicate requires: jdk.unsupported" compile error in the merged module-info.
+
     options.set(listOf(
         "--strip-debug", "--compress", "2", "--no-header-files", "--no-man-pages", "--ignore-signing-information",
+        "--add-modules", "jdk.unsupported",
         // Ikonli 12.4.0+ jars (core, javafx, the icon packs) each ship an OSGI-INF/ folder of OSGi metadata.
         // jlink fails with "Multiple modules contain non-empty package: OSGI-INF" when several
         // modules have it, and an app that isn't running in an OSGi container never reads it.
@@ -421,6 +460,29 @@ jlink {
         installerOptions = customInstallerOptions
     }
 }
+
+// The JavaFX jars from Maven Central carry their native libraries (libglass, libprism_mtl, ...)
+// inside the jar, and jlink only copies the classes. Without this the runtime image has none of
+// them, so at every launch JavaFX extracts them to ~/.openjfx/cache/<version>/ and loads them from
+// there (unsigned, outside the app bundle, and shared by every JavaFX app of that version on the
+// machine). JavaFX first looks in the runtime itself (NativeLibLoader.libDirForJRT): <java.home>/lib
+// on macOS and Linux, <java.home>/bin/javafx on Windows (kept apart from the JDK's own DLLs in
+// bin, e.g. its copy of the MSVC runtime). On macOS they then also get signed with the rest of
+// runtime/Contents/Home/lib.
+val copyJavaFXNatives = tasks.register<Copy>("copyJavaFXNatives") {
+    description = "Copies JavaFX native libraries from the JavaFX jars into the jlink image"
+    val fxJars = configurations.runtimeClasspath.map { cp ->
+        cp.filter { it.name.startsWith("javafx-") && it.name.endsWith(".jar") }
+    }
+    from(fxJars.map { jars -> jars.map { zipTree(it) } }) {
+        include("*.dylib", "*.so", "*.dll")
+    }
+    into(layout.buildDirectory.dir(if (platform == "win") "image/bin/javafx" else "image/lib"))
+}
+
+tasks.named("jlink") { finalizedBy(copyJavaFXNatives) }
+tasks.named("jlinkZip") { dependsOn(copyJavaFXNatives) }
+tasks.jpackageImage { dependsOn(copyJavaFXNatives) }
 
 tasks.jpackageImage.get().doLast {
     if (platform == "mac") {

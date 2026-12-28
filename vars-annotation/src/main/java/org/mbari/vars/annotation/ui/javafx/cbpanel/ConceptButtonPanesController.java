@@ -39,8 +39,6 @@ public class ConceptButtonPanesController {
     private VBox controlPane;
     private final UIToolBox toolBox;
     private final ResourceBundle i18n;
-    private TextInputDialog addDialog;
-    private Alert removeDialog;
     // This is the name used by the original VARS for storing tab root prefs
     public static final String PREF_CP_NODE = "vars.annotation.ui.cbpanel.ConceptButtonPanel";
     public static final String PREFKEY_TABNAME = "tabName";
@@ -240,17 +238,16 @@ public class ConceptButtonPanesController {
     private void removeTab(Tab tab) {
         Optional<Preferences> cpPrefsOpt = getTabsPreferences();
         if (cpPrefsOpt.isPresent()) {
-            if (removeDialog == null) {
-                removeDialog = new Alert(Alert.AlertType.CONFIRMATION);
-                removeDialog.setTitle(i18n.getString("cppanel.tabpane.remove.title"));
-                removeDialog.setHeaderText(i18n.getString("cppanel.tabpane.remove.header"));
-                removeDialog.setContentText(i18n.getString("cppanel.tabpane.remove.content"));
-                removeDialog.getDialogPane()
-                        .getStylesheets()
-                        .addAll(toolBox.getStylesheets());
-            }
+            // A new alert each time rather than reusing one (#208)
+            Alert removeDialog = new Alert(Alert.AlertType.CONFIRMATION);
+            removeDialog.setTitle(i18n.getString("cppanel.tabpane.remove.title"));
+            removeDialog.setHeaderText(i18n.getString("cppanel.tabpane.remove.header"));
+            removeDialog.setContentText(i18n.getString("cppanel.tabpane.remove.content"));
+            removeDialog.getDialogPane()
+                    .getStylesheets()
+                    .addAll(toolBox.getStylesheets());
             Optional<ButtonType> buttonType = removeDialog.showAndWait();
-            if (buttonType.get() == ButtonType.OK) {
+            if (buttonType.orElse(ButtonType.CANCEL) == ButtonType.OK) {
                 Preferences cpPrefs = cpPrefsOpt.get();
                 int currentTabNumber = getTabPane().getSelectionModel().getSelectedIndex();
                 try {
@@ -288,15 +285,15 @@ public class ConceptButtonPanesController {
             return;
         }
 
-        if (addDialog == null) {
-            addDialog = new TextInputDialog();
-            addDialog.setTitle(i18n.getString("cppanel.tabpane.add.title"));
-            addDialog.setHeaderText(i18n.getString("cppanel.tabpane.add.header"));
-            addDialog.setContentText(i18n.getString("cppanel.tabpane.add.content"));
-            addDialog.getDialogPane()
-                    .getStylesheets()
-                    .addAll(toolBox.getStylesheets());
-        }
+        // A new dialog each time rather than reusing one (#208). It also starts empty, where the
+        // reused one still held the previous tab's name.
+        TextInputDialog addDialog = new TextInputDialog();
+        addDialog.setTitle(i18n.getString("cppanel.tabpane.add.title"));
+        addDialog.setHeaderText(i18n.getString("cppanel.tabpane.add.header"));
+        addDialog.setContentText(i18n.getString("cppanel.tabpane.add.content"));
+        addDialog.getDialogPane()
+                .getStylesheets()
+                .addAll(toolBox.getStylesheets());
         Optional<String> tabNameOpt = addDialog.showAndWait();
 
         if (tabNameOpt.isPresent()) {

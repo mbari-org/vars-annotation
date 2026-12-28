@@ -32,7 +32,7 @@ public class JXAnnotationTableController {
     private final AnnotationTableModel tableModel;
     private JXTable table;
     private static final Loggers log = new Loggers(JXAnnotationTableController.class);
-    private AtomicReference<User> currentUser = new AtomicReference<>(null);
+    private final AtomicReference<User> currentUser = new AtomicReference<>(null);
     public static final String PREF_CP_NODE = "org.mbari.vars.annotation.ui.swing.annotable.JXAnnotationTableController";
 
     private record ModelAndViewIdx(int model, int view) {}

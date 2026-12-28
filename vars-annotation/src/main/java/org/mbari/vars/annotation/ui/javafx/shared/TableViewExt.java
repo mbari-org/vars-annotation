@@ -14,7 +14,7 @@ import javafx.util.Callback;
 public class TableViewExt<T> {// com.sun.javafx: implements ChangeListener<Skin<?>>
 
     private final TableView<T> tableView;
-    private LinkedHashSet<TableRow<T>> rows = new LinkedHashSet<>();
+    private final LinkedHashSet<TableRow<T>> rows = new LinkedHashSet<>();
     private int firstIndex;
     private int lastIndex;
 

@@ -316,6 +316,52 @@ public class FilteredComboBoxDecoratorTest {
     }
 
     /**
+     * Each popup is its own native window. With the macOS Metal pipeline, resizing a window replaces its
+     * frame buffer, and JavaFX 27 can crash rendering into the released one (MTLContext.nUpdateRenderTarget,
+     * issue #208). The filter tooltip shows the typed text, so it must not change size as the user types.
+     */
+    @Test
+    public void filterTooltipKeepsItsSizeWhileTyping() throws Exception {
+        var names = List.of("Grimpoteuthis", "Grimpoteuthis abyssicola", "Grimpoteuthis bathynectes");
+        var holder = new Object[2];
+        fx(() -> {
+            var cb = new ComboBox<String>();
+            cb.setItems(FXCollections.observableArrayList(names));
+            new FilteredComboBoxDecorator<>(cb, FilteredComboBoxDecorator.STARTSWITH_IGNORE_SPACES);
+            var stage = new Stage();
+            stage.setScene(new Scene(cb));
+            stage.show();
+            type(cb, "g", KeyCode.G);
+            holder[0] = cb;
+            holder[1] = stage;
+            return null;
+        });
+        Thread.sleep(300); // let the tooltip window get sized
+        var firstSize = fx(() -> {
+            var tip = ((ComboBox<?>) holder[0]).getTooltip();
+            return List.of(tip.isShowing(), tip.getWidth(), tip.getHeight());
+        });
+        fx(() -> {
+            var cb = (ComboBox<String>) holder[0];
+            for (char ch : "rimpoteuthisabyssicola".toCharArray()) {
+                type(cb, String.valueOf(ch), KeyCode.getKeyCode(String.valueOf(ch).toUpperCase()));
+            }
+            return null;
+        });
+        Thread.sleep(300);
+        var lastSize = fx(() -> {
+            var cb = (ComboBox<?>) holder[0];
+            var tip = cb.getTooltip();
+            var size = List.of(tip.isShowing(), tip.getWidth(), tip.getHeight());
+            cb.hide();
+            ((Stage) holder[1]).close();
+            return size;
+        });
+        assertEquals(true, firstSize.getFirst());
+        assertEquals(firstSize, lastSize);
+    }
+
+    /**
      * Regression: after the filter is cleared the skin can leave the button cell pointing at a stale row
      * (e.g. row 0) even though the value/selection are right. The displayed text must follow the value.
      */
