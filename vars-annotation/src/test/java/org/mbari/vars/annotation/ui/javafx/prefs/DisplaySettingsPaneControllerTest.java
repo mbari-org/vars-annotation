@@ -4,6 +4,7 @@ import javafx.application.Platform;
 import javafx.scene.control.ComboBox;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.mbari.vars.annotation.etc.rxjava.EventBus;
 import org.mbari.vars.annotation.ui.javafx.MemPrefs;
 import org.mbari.vars.annotation.ui.messages.ShowNonfatalErrorAlert;
@@ -21,6 +22,8 @@ import java.util.prefs.Preferences;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/** Needs a display, so it only runs with <code>FXTESTS=true ./gradlew test</code> */
+@EnabledIfEnvironmentVariable(named = "FXTESTS", matches = "true")
 public class DisplaySettingsPaneControllerTest {
 
     @BeforeAll

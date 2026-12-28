@@ -54,7 +54,7 @@ public class JXAnnotationTableController {
     JXAnnotationTableController(UIToolBox toolBox, TextScale textScale) {
         this.textScale = textScale;
         this.toolBox = toolBox;
-        this.tableModel = new AnnotationTableModel(toolBox.getI18nBundle());
+        this.tableModel = new AnnotationTableModel(toolBox.getI18nBundle(), textScale);
     }
 
     private void init() {
@@ -149,7 +149,8 @@ public class JXAnnotationTableController {
             tableHeader.setForeground(Colors.DEFAULT_TEXT.getColor());
             // The platform's sort indicator is a tiny black triangle. Draw ours in the attention color.
             tableHeader.setDefaultRenderer(new SortArrowHeaderRenderer(tableHeader.getDefaultRenderer(),
-                    Colors.ATTENTION.getColor()));
+                    Colors.ATTENTION.getColor(),
+                    textScale));
 
             table.setTableHeader(tableHeader);
             table.setBackground(Colors.DEFAULT.getColor());

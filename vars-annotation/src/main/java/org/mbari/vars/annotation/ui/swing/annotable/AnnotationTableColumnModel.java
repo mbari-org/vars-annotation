@@ -4,6 +4,7 @@ import org.jdesktop.swingx.decorator.ColorHighlighter;
 import org.jdesktop.swingx.table.DefaultTableColumnModelExt;
 import org.jdesktop.swingx.table.TableColumnExt;
 import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
+import org.mbari.vars.annotation.ui.util.TextScale;
 import org.mbari.vars.annotation.util.FormatUtils;
 
 import java.util.Comparator;
@@ -14,12 +15,12 @@ import java.util.function.Function;
 public class AnnotationTableColumnModel extends DefaultTableColumnModelExt {
 
 
-    public AnnotationTableColumnModel(ResourceBundle i18n) {
+    public AnnotationTableColumnModel(ResourceBundle i18n, TextScale textScale) {
         super();
-        init(i18n);
+        init(i18n, textScale);
     }
 
-    private void init(ResourceBundle i18n) {
+    private void init(ResourceBundle i18n, TextScale textScale) {
         addColumn(new AnnotationTableColumn(i18n.getString("annotable.col.timestamp"),
                 0,
                 safely(Annotation::getRecordedTimestamp),
@@ -45,7 +46,7 @@ public class AnnotationTableColumnModel extends DefaultTableColumnModelExt {
                 Annotation::getConcept,
                 140));
 
-        var associationCol = new TableColumnExt(3, 140,  new AssociationListTableCellRenderer(), null);
+        var associationCol = new TableColumnExt(3, 140,  new AssociationListTableCellRenderer(textScale), null);
         var associationId = i18n.getString("annotable.col.association");
         associationCol.setEditable(false);
         associationCol.setIdentifier(associationId);
@@ -54,7 +55,7 @@ public class AnnotationTableColumnModel extends DefaultTableColumnModelExt {
         associationCol.addHighlighter(new ColorHighlighter(Colors.DEFAULT.getColor(), Colors.DEFAULT_TABLE_TEXT.getColor()));
         addColumn(associationCol);
 
-        var fgsCol = new TableColumnExt(4, 45, new FGSCellRenderer(), null);
+        var fgsCol = new TableColumnExt(4, 45, new FGSCellRenderer(textScale), null);
         var fgsId = i18n.getString("annotable.col.framegrab");
         fgsCol.setEditable(false);
         fgsCol.setIdentifier(fgsId);

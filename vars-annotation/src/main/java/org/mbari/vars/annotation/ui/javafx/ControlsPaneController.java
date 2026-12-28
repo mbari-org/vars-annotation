@@ -3,9 +3,13 @@ package org.mbari.vars.annotation.ui.javafx;
 
 import javafx.application.Platform;
 import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Skin;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.skin.ScrollPaneSkin;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.mbari.vars.annotation.ui.UIToolBox;
@@ -88,8 +92,8 @@ public class ControlsPaneController {
     public FlowPane getButtonPane() {
         if (buttonPane == null) {
             buttonPane = new FlowPane();
-            // The wrap length sets the minimum height, which takes space from the concept buttons below. This pane is
-            // never narrower than the media controls above it, so with larger icons use that width, as it needs fewer rows.
+            // The wrap length sets the minimum height, which takes space from the concept buttons below. With larger
+            // icons use the width of the usual media controls above it, as it needs fewer rows. It scrolls if it needs more.
             if (!TextScale.current().isDefault()) {
                 buttonPane.setPrefWrapLength(TextScale.current().scale(440D));
             }
@@ -190,9 +194,41 @@ public class ControlsPaneController {
 
     private VBox getRightPane() {
         if (rightPane == null) {
-            rightPane = new VBox(emptyControlsPane, getButtonPane());
+            rightPane = new VBox(emptyControlsPane, scrollable(getButtonPane()));
         }
         return rightPane;
+    }
+
+    /**
+     * In a narrow or low pane the buttons wrap into more rows than fit, so let them scroll. When they do fit
+     * this looks, and is sized, like the buttons on their own.
+     */
+    static ScrollPane scrollable(FlowPane buttons) {
+        var scrollPane = new ScrollPane(buttons) {
+            @Override
+            protected Skin<?> createDefaultSkin() {
+                var skin = new ScrollPaneSkin(this);
+                // The skin keeps an image of the content in graphics memory. When that runs low, JavaFX drops
+                // the image of the annotation table and draws the table blank until Swing repaints it.
+                lookup(".viewport").setCache(false);
+                return skin;
+            }
+
+            @Override
+            protected double computeMinWidth(double height) {
+                return buttons.minWidth(height);
+            }
+
+            @Override
+            protected double computeMinHeight(double width) {
+                return buttons.minHeight(width);
+            }
+        };
+        scrollPane.setFitToWidth(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setStyle("-fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; -fx-border-width: 0;");
+        VBox.setVgrow(scrollPane, Priority.ALWAYS); // Only scroll if there really is no more room
+        return scrollPane;
     }
 
     private void saveDividerPositions(String name, SplitPane pane) {

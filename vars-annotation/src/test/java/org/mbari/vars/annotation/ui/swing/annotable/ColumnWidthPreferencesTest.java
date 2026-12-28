@@ -1,13 +1,14 @@
 package org.mbari.vars.annotation.ui.swing.annotable;
 
+import com.typesafe.config.ConfigFactory;
 import org.jdesktop.swingx.JXTable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mbari.vars.annotation.etc.rxjava.EventBus;
 import org.mbari.vars.annotation.services.Services;
+import org.mbari.vars.annotation.services.VarsServiceFactory;
 import org.mbari.vars.annotation.services.oni.PreferencesFactory;
 import org.mbari.vars.annotation.ui.Data;
-import org.mbari.vars.annotation.ui.Initializer;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.javafx.MemPrefs;
 import org.mbari.vars.annotation.ui.util.TextScale;
@@ -20,6 +21,7 @@ import javax.swing.UIManager;
 import java.awt.event.InputEvent;
 import java.awt.event.MouseEvent;
 import java.util.List;
+import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.prefs.Preferences;
 
@@ -33,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class ColumnWidthPreferencesTest {
 
+    private static final ResourceBundle I18N = ResourceBundle.getBundle("i18n");
     private static final int NARROW = 230;
     /** Wider than all of the columns at 200%, so they get stretched */
     private static final int WIDE = 4000;
@@ -47,7 +50,7 @@ public class ColumnWidthPreferencesTest {
     }
 
     private static String column(String key) {
-        return Initializer.getToolBox().getI18nBundle().getString(key);
+        return I18N.getString(key);
     }
 
     @AfterEach
@@ -71,8 +74,8 @@ public class ColumnWidthPreferencesTest {
             @Override public Preferences remoteSystemRoot() { return remote; }
             @Override public Preferences remoteUserRoot(String userName) { return remote.node(userName); }
         };
-        var real = Initializer.getToolBox();
-        var services = real.getServices();
+        // Not Initializer's toolbox. That one logs in to the developer's own servers.
+        var services = VarsServiceFactory.noop();
         var toolBox = new UIToolBox(new Data(),
                 new Services(services.annotationService(),
                         services.conceptService(),
@@ -82,11 +85,11 @@ public class ColumnWidthPreferencesTest {
                         services.preferencesService(),
                         factory),
                 new EventBus(),
-                real.getI18nBundle(),
-                real.getConfig(),
-                real.getStylesheets(),
-                real.getExecutorService(),
-                real.getAes());
+                I18N,
+                ConfigFactory.load(),
+                List.of(),
+                null,
+                null);
         var controller = new JXAnnotationTableController(toolBox, new TextScale(percent));
         SwingUtilities.invokeAndWait(() -> {
             // No window is needed, as we do the layout ourselves

@@ -28,9 +28,13 @@ public class SortArrowHeaderRenderer implements TableCellRenderer {
     private final Icon descendingIcon;
 
     public SortArrowHeaderRenderer(TableCellRenderer delegate, Color arrowColor) {
+        this(delegate, arrowColor, TextScale.current());
+    }
+
+    SortArrowHeaderRenderer(TableCellRenderer delegate, Color arrowColor, TextScale textScale) {
         this.delegate = delegate;
-        this.ascendingIcon = new ArrowIcon(SortOrder.ASCENDING, arrowColor);
-        this.descendingIcon = new ArrowIcon(SortOrder.DESCENDING, arrowColor);
+        this.ascendingIcon = new ArrowIcon(SortOrder.ASCENDING, arrowColor, textScale);
+        this.descendingIcon = new ArrowIcon(SortOrder.DESCENDING, arrowColor, textScale);
     }
 
     @Override
@@ -75,12 +79,14 @@ public class SortArrowHeaderRenderer implements TableCellRenderer {
 
     /** A small filled triangle: points up for ascending, down for descending. */
     static class ArrowIcon implements Icon {
-        private static final int WIDTH = TextScale.current().scale(11);
-        private static final int HEIGHT = TextScale.current().scale(7);
+        private final int width;
+        private final int height;
         private final SortOrder sortOrder;
         private final Color color;
 
-        ArrowIcon(SortOrder sortOrder, Color color) {
+        ArrowIcon(SortOrder sortOrder, Color color, TextScale textScale) {
+            this.width = textScale.scale(11);
+            this.height = textScale.scale(7);
             this.sortOrder = sortOrder;
             this.color = color;
         }
@@ -93,14 +99,14 @@ public class SortArrowHeaderRenderer implements TableCellRenderer {
                 g2.setColor(color);
                 var triangle = new Path2D.Double();
                 if (sortOrder == SortOrder.ASCENDING) {
-                    triangle.moveTo(x, y + HEIGHT);
-                    triangle.lineTo(x + WIDTH, y + HEIGHT);
-                    triangle.lineTo(x + WIDTH / 2.0, y);
+                    triangle.moveTo(x, y + height);
+                    triangle.lineTo(x + width, y + height);
+                    triangle.lineTo(x + width / 2.0, y);
                 }
                 else {
                     triangle.moveTo(x, y);
-                    triangle.lineTo(x + WIDTH, y);
-                    triangle.lineTo(x + WIDTH / 2.0, y + HEIGHT);
+                    triangle.lineTo(x + width, y);
+                    triangle.lineTo(x + width / 2.0, y + height);
                 }
                 triangle.closePath();
                 g2.fill(triangle);
@@ -112,12 +118,12 @@ public class SortArrowHeaderRenderer implements TableCellRenderer {
 
         @Override
         public int getIconWidth() {
-            return WIDTH;
+            return width;
         }
 
         @Override
         public int getIconHeight() {
-            return HEIGHT;
+            return height;
         }
     }
 }

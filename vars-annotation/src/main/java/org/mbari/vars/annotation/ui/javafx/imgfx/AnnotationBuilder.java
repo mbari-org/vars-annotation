@@ -75,6 +75,7 @@ public class AnnotationBuilder {
         dialog.setTitle(i18n.getString("ifx.comment.dialog.title"));
         dialog.setHeaderText("ifx.comment.dialog.header");
         dialog.setContentText("ifx.comment.dialog.content");
+        dialog.getDialogPane().getStylesheets().addAll(toolBox.getStylesheets());
         return dialog.showAndWait();
     }
 

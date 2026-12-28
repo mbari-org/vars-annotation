@@ -18,10 +18,6 @@ public class AssociationListTableCellRenderer extends ListTableCellRenderer {
     private final TextScale textScale;
     private Font measuredFont;
 
-    public AssociationListTableCellRenderer() {
-        this(TextScale.current());
-    }
-
     public AssociationListTableCellRenderer(TextScale textScale) {
         super();
         this.textScale = textScale;

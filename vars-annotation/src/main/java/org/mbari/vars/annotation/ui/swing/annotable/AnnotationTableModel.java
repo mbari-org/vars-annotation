@@ -1,6 +1,7 @@
 package org.mbari.vars.annotation.ui.swing.annotable;
 
 import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableColumnModel;
@@ -15,7 +16,11 @@ public class AnnotationTableModel extends AbstractTableModel {
     private final List<Annotation> annotations = new ArrayList<>();
 
     public AnnotationTableModel(ResourceBundle i18n) {
-        this.tableColumnModel = new AnnotationTableColumnModel(i18n);
+        this(i18n, TextScale.current());
+    }
+
+    AnnotationTableModel(ResourceBundle i18n, TextScale textScale) {
+        this.tableColumnModel = new AnnotationTableColumnModel(i18n, textScale);
     }
 
     public void addAnnotation(Annotation a) {

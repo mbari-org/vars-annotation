@@ -23,19 +23,24 @@ public class FGSCellRenderer extends JPanel implements TableCellRenderer {
 
 
 
-    private final JLabel imageLabel = buildLabel(Icons.IMAGE, imageColor, "labelImage");
-    private final JLabel sampleLabel = buildLabel(Icons.NATURE_PEOPLE, sampleColor, "labelSample");
-    private final JLabel jsonLabel = buildLabel(Icons.FORMAT_SHAPES, jsonColor, "labelJson");
-    private final JLabel concurrentLabel = buildLabel(Icons.TIMELINE, concurrentColor, "labelConcurrent");
-
-
-    private final JLabel savedLabel = buildLabel(Icons.CLOUD_UPLOAD, pendingColor, "labelSaved", Icons.CLOUD_DONE);
+    private final int iconSize;
+    private final JLabel imageLabel;
+    private final JLabel sampleLabel;
+    private final JLabel jsonLabel;
+    private final JLabel concurrentLabel;
+    private final JLabel savedLabel;
 
     /**
-     * This is the default constructor
+     * @param textScale The icons are scaled along with the text
      */
-    public FGSCellRenderer() {
+    public FGSCellRenderer(TextScale textScale) {
         super();
+        iconSize = textScale.scale(20);
+        imageLabel = buildLabel(Icons.IMAGE, imageColor, "labelImage");
+        sampleLabel = buildLabel(Icons.NATURE_PEOPLE, sampleColor, "labelSample");
+        jsonLabel = buildLabel(Icons.FORMAT_SHAPES, jsonColor, "labelJson");
+        concurrentLabel = buildLabel(Icons.TIMELINE, concurrentColor, "labelConcurrent");
+        savedLabel = buildLabel(Icons.CLOUD_UPLOAD, pendingColor, "labelSaved", Icons.CLOUD_DONE);
         initialize();
     }
 
@@ -47,9 +52,8 @@ public class FGSCellRenderer extends JPanel implements TableCellRenderer {
         var label = new JLabel();
         label.setText("");
         label.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        var size = TextScale.current().scale(20);
-        var disabledFontIcon = JIcons.asSwing(disabledIcon, size, defaultColor);
-        var fontIcon = JIcons.asSwing(icon, size, color);
+        var disabledFontIcon = JIcons.asSwing(disabledIcon, iconSize, defaultColor);
+        var fontIcon = JIcons.asSwing(icon, iconSize, color);
         label.setDisabledIcon(disabledFontIcon);
         label.setIcon(fontIcon);
         label.setName(name);
