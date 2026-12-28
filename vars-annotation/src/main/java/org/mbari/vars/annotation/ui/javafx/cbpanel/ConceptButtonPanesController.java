@@ -4,9 +4,13 @@ import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.collections.ObservableList;
+import javafx.geometry.Orientation;
 import javafx.geometry.Side;
+import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.mbari.vars.annotation.util.Preconditions;
@@ -15,6 +19,7 @@ import org.mbari.vars.annotation.ui.events.ForceRedrawEvent;
 import org.mbari.vars.annotation.ui.javafx.timeline.TimelineController;
 import org.mbari.vars.annotation.ui.messages.*;
 import org.mbari.vars.annotation.ui.javafx.Icons;
+import org.mbari.vars.annotation.ui.util.TextScale;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
 import org.mbari.vars.oni.sdk.r1.models.User;
 import org.mbari.vars.annotation.util.PreferenceUtils;
@@ -36,7 +41,7 @@ public class ConceptButtonPanesController {
 
     private BorderPane root;
     private TabPane tabPane;
-    private VBox controlPane;
+    private Pane controlPane;
     private final UIToolBox toolBox;
     private final ResourceBundle i18n;
     // This is the name used by the original VARS for storing tab root prefs
@@ -77,7 +82,7 @@ public class ConceptButtonPanesController {
         return root;
     }
 
-    private VBox getControlPane() {
+    private Pane getControlPane() {
         if (controlPane == null) {
 
 
@@ -160,7 +165,11 @@ public class ConceptButtonPanesController {
             });
 
             // COntrol Pane
-            controlPane = new VBox(addButton, removeButton, lockButton, overviewButton, timelineButton);
+            Node[] buttons = {addButton, removeButton, lockButton, overviewButton, timelineButton};
+            // Larger buttons may not fit below each other, so let them wrap into more columns
+            controlPane = TextScale.current().isDefault()
+                    ? new VBox(buttons)
+                    : new FlowPane(Orientation.VERTICAL, buttons);
         }
         return controlPane;
     }

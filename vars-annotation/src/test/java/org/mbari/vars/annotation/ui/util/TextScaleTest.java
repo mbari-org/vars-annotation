@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.mbari.vars.annotation.ui.javafx.MemPrefs;
 
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.prefs.BackingStoreException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,14 +16,14 @@ public class TextScaleTest {
 
     @Test
     public void defaultsTo100() {
-        assertEquals(100, TextScale.loadPercent(prefs));
+        assertEquals(100, TextScale.loadPercent(() -> prefs));
     }
 
     @Test
-    public void savedPresetsAreReadBack() {
+    public void savedPresetsAreReadBack() throws Exception {
         for (var percent : TextScale.PRESETS) {
-            TextScale.savePercent(prefs, percent);
-            assertEquals(percent, TextScale.loadPercent(prefs));
+            TextScale.savePercent(() -> prefs, percent);
+            assertEquals(percent, TextScale.loadPercent(() -> prefs));
         }
     }
 
@@ -30,7 +31,7 @@ public class TextScaleTest {
     public void unusableStoredValuesFallBackTo100() {
         for (var value : new String[] {"", "abc", "1.5", "0", "-150", "99", "175", "201", "99999999999"}) {
             prefs.put(TextScale.PREF_KEY, value);
-            assertEquals(100, TextScale.loadPercent(prefs), "stored value '" + value + "'");
+            assertEquals(100, TextScale.loadPercent(() -> prefs), "stored value '" + value + "'");
         }
     }
 
@@ -38,14 +39,32 @@ public class TextScaleTest {
     public void unreadablePreferencesFallBackTo100() throws Exception {
         var removed = prefs.node("removed");
         removed.removeNode(); // Every read now throws IllegalStateException
-        assertEquals(100, TextScale.loadPercent(removed));
+        assertEquals(100, TextScale.loadPercent(() -> removed));
     }
 
     @Test
-    public void unsupportedValuesAreNotSaved() {
-        TextScale.savePercent(prefs, 150);
-        assertThrows(IllegalArgumentException.class, () -> TextScale.savePercent(prefs, 175));
-        assertEquals(150, TextScale.loadPercent(prefs));
+    public void preferencesThatCannotBeOpenedFallBackTo100() {
+        assertEquals(100, TextScale.loadPercent(() -> {
+            throw new SecurityException("Could not open the preferences");
+        }));
+    }
+
+    @Test
+    public void failingToWriteIsReported() {
+        var readOnly = new MemPrefs(null, "", new AtomicReference<>()) {
+            @Override
+            public void flush() throws BackingStoreException {
+                throw new BackingStoreException("read only");
+            }
+        };
+        assertThrows(BackingStoreException.class, () -> TextScale.savePercent(() -> readOnly, 150));
+    }
+
+    @Test
+    public void unsupportedValuesAreNotSaved() throws Exception {
+        TextScale.savePercent(() -> prefs, 150);
+        assertThrows(IllegalArgumentException.class, () -> TextScale.savePercent(() -> prefs, 175));
+        assertEquals(150, TextScale.loadPercent(() -> prefs));
     }
 
     @Test
@@ -62,6 +81,17 @@ public class TextScaleTest {
         assertEquals(45, new TextScale(150).scale(30));
         assertEquals(26.0, new TextScale(200).scale(13.0));
         assertEquals(".root { -fx-font-size: 19.50px; }", new TextScale(150).rootCss(13).trim());
+    }
+
+    /** Column widths are stored unscaled */
+    @Test
+    public void unscaleUndoesScale() {
+        for (var percent : TextScale.PRESETS) {
+            var scale = new TextScale(percent);
+            for (int size = 0; size < 3000; size++) {
+                assertEquals(size, scale.unscale(scale.scale(size)), percent + "%");
+            }
+        }
     }
 
     @Test

@@ -5,10 +5,15 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Pane;
 import javafx.util.StringConverter;
+import org.mbari.vars.annotation.etc.jdk.Loggers;
+import org.mbari.vars.annotation.etc.rxjava.EventBus;
 import org.mbari.vars.annotation.ui.mediaplayers.SettingsPane;
+import org.mbari.vars.annotation.ui.messages.ShowNonfatalErrorAlert;
 import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.ResourceBundle;
+import java.util.function.Supplier;
+import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 /**
@@ -16,16 +21,21 @@ import java.util.prefs.Preferences;
  */
 public class DisplaySettingsPaneController implements SettingsPane {
 
+    private final Loggers log = new Loggers(getClass());
     private final String name;
-    private final Preferences prefs;
+    private final ResourceBundle i18n;
+    private final EventBus eventBus;
+    private final Supplier<Preferences> prefs;
     private final GridPane root = new GridPane();
     private final ComboBox<Integer> textSizeComboBox = new ComboBox<>();
 
-    public DisplaySettingsPaneController(ResourceBundle i18n) {
-        this(i18n, TextScale.preferences());
+    public DisplaySettingsPaneController(ResourceBundle i18n, EventBus eventBus) {
+        this(i18n, eventBus, TextScale::preferences);
     }
 
-    DisplaySettingsPaneController(ResourceBundle i18n, Preferences prefs) {
+    DisplaySettingsPaneController(ResourceBundle i18n, EventBus eventBus, Supplier<Preferences> prefs) {
+        this.i18n = i18n;
+        this.eventBus = eventBus;
         this.name = i18n.getString("display.name");
         this.prefs = prefs;
 
@@ -57,9 +67,18 @@ public class DisplaySettingsPaneController implements SettingsPane {
         textSizeComboBox.setValue(TextScale.loadPercent(prefs));
     }
 
+    /**
+     * Tells the user if the text size could not be saved. It doesn't throw, so the other tabs still get saved.
+     */
     @Override
     public void save() {
-        TextScale.savePercent(prefs, textSizeComboBox.getValue());
+        try {
+            TextScale.savePercent(prefs, textSizeComboBox.getValue());
+        }
+        catch (BackingStoreException | RuntimeException e) {
+            log.atWarn().withCause(e).log("Failed to save the text size to preferences");
+            eventBus.send(ShowNonfatalErrorAlert.from("display.textsize.save.error", e, i18n));
+        }
     }
 
     @Override

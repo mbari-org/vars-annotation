@@ -88,9 +88,11 @@ public class ControlsPaneController {
     public FlowPane getButtonPane() {
         if (buttonPane == null) {
             buttonPane = new FlowPane();
-            // The wrap length sets the minimum height. If it doesn't grow with the icons, they push the concept buttons
-            // below off the window.
-            buttonPane.setPrefWrapLength(TextScale.current().scale(buttonPane.getPrefWrapLength()));
+            // The wrap length sets the minimum height, which takes space from the concept buttons below. This pane is
+            // never narrower than the media controls above it, so with larger icons use that width, as it needs fewer rows.
+            if (!TextScale.current().isDefault()) {
+                buttonPane.setPrefWrapLength(TextScale.current().scale(440D));
+            }
 
             Button deleteBtn = new Button();
             new DeleteSelectedAnnotationsBC(deleteBtn, toolBox);

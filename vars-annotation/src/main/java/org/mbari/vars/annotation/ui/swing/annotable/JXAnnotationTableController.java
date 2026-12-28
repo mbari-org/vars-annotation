@@ -25,7 +25,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.prefs.Preferences;
 
@@ -34,14 +36,23 @@ public class JXAnnotationTableController {
     private final UIToolBox toolBox;
     private final AnnotationTableModel tableModel;
     private JXTable table;
-    private final TextScale textScale = TextScale.current();
+    private final TextScale textScale;
+    /** What each column looked like after loading the user's preferences. Not used at 100%. */
+    private final Map<String, LoadedColumn> loadedColumns = new ConcurrentHashMap<>();
     private static final Loggers log = new Loggers(JXAnnotationTableController.class);
     private final AtomicReference<User> currentUser = new AtomicReference<>(null);
     public static final String PREF_CP_NODE = "org.mbari.vars.annotation.ui.swing.annotable.JXAnnotationTableController";
 
     private record ModelAndViewIdx(int model, int view) {}
 
+    private record LoadedColumn(boolean visible, int preferredWidth) {}
+
     public JXAnnotationTableController(UIToolBox toolBox) {
+        this(toolBox, TextScale.current());
+    }
+
+    JXAnnotationTableController(UIToolBox toolBox, TextScale textScale) {
+        this.textScale = textScale;
         this.toolBox = toolBox;
         this.tableModel = new AnnotationTableModel(toolBox.getI18nBundle());
     }
@@ -242,6 +253,10 @@ public class JXAnnotationTableController {
         }
     }
 
+    /**
+     * Widths are stored as they are at 100%, because a user's preferences are shared by all of their
+     * computers, and each one has its own text size.
+     */
     private void loadPreferences(User user) {
         if (user != null) {
             Preferences userPreferences = toolBox.getServices()
@@ -254,8 +269,18 @@ public class JXAnnotationTableController {
                 if (tc instanceof TableColumnExt colExt) {
                     String id = colExt.getIdentifier().toString();
                     Preferences p = columnPrefs.node(id);
-                    colExt.setVisible(p.getBoolean("visible", true));
-                    colExt.setPreferredWidth(p.getInt("width", colExt.getPreferredWidth()));
+                    boolean visible = p.getBoolean("visible", true);
+                    colExt.setVisible(visible);
+                    if (textScale.isDefault()) {
+                        colExt.setPreferredWidth(p.getInt("width", colExt.getPreferredWidth()));
+                    }
+                    else {
+                        int width = p.getInt("width", 0);
+                        if (width > 0) {
+                            colExt.setPreferredWidth(textScale.scale(width));
+                        }
+                        loadedColumns.put(id, new LoadedColumn(visible, colExt.getPreferredWidth()));
+                    }
                 }
             });
         }
@@ -273,10 +298,33 @@ public class JXAnnotationTableController {
                 if (tc instanceof TableColumnExt colExt) {
                     String id = colExt.getIdentifier().toString();
                     Preferences p = columnPrefs.node(id);
-                    p.putBoolean("visible", colExt.isVisible());
-                    p.putInt("width", colExt.getWidth());
+                    if (textScale.isDefault()) {
+                        p.putBoolean("visible", colExt.isVisible());
+                        p.putInt("width", colExt.getWidth());
+                    }
+                    else {
+                        saveChanges(colExt, loadedColumns.get(id), p);
+                    }
                 }
             });
+        }
+    }
+
+    /**
+     * Only saves what the user changed. Anything else would replace their stored widths with rounded
+     * ones, or with ones that only suit this computer's text size. The actual width can't tell us
+     * what changed, as columns are stretched to fill a wide table. That leaves the preferred width
+     * alone, but resizing a column sets it.
+     */
+    private void saveChanges(TableColumnExt column, LoadedColumn loaded, Preferences columnPrefs) {
+        if (loaded == null) {
+            return;
+        }
+        if (column.isVisible() != loaded.visible()) {
+            columnPrefs.putBoolean("visible", column.isVisible());
+        }
+        if (column.getPreferredWidth() != loaded.preferredWidth()) {
+            columnPrefs.putInt("width", textScale.unscale(column.getPreferredWidth()));
         }
     }
 

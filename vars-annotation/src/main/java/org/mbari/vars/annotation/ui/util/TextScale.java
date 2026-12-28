@@ -18,6 +18,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.DoubleConsumer;
+import java.util.function.Supplier;
+import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import java.util.regex.Pattern;
 
@@ -44,7 +46,7 @@ public record TextScale(int percent) {
     private static final Pattern CSS_SIZE = Pattern.compile("(-fx-font-size|-fx-pref-width|-fx-pref-height)\\s*:\\s*([0-9.]+)(px|pt)?\\s*(?:;|$)");
 
     private static class Current {
-        private static final TextScale INSTANCE = new TextScale(loadPercent(preferences()));
+        private static final TextScale INSTANCE = new TextScale(loadPercent(TextScale::preferences));
     }
 
     /**
@@ -62,11 +64,12 @@ public record TextScale(int percent) {
     }
 
     /**
+     * @param store Opens the preferences. Opening them can fail too, e.g. if access is denied.
      * @return The stored text size, or 100 if it's missing, unreadable or not one of {@link #PRESETS}
      */
-    public static int loadPercent(Preferences prefs) {
+    public static int loadPercent(Supplier<Preferences> store) {
         try {
-            var value = prefs.get(PREF_KEY, null);
+            var value = store.get().get(PREF_KEY, null);
             if (value != null) {
                 var percent = Integer.parseInt(value.trim());
                 if (PRESETS.contains(percent)) {
@@ -81,11 +84,17 @@ public record TextScale(int percent) {
         return DEFAULT_PERCENT;
     }
 
-    public static void savePercent(Preferences prefs, int percent) {
+    /**
+     * @throws BackingStoreException If the text size could not be written to disk. Putting a value in
+     *      the preferences does not report that, only flushing them does.
+     */
+    public static void savePercent(Supplier<Preferences> store, int percent) throws BackingStoreException {
         if (!PRESETS.contains(percent)) {
             throw new IllegalArgumentException("Unsupported text size: " + percent);
         }
+        var prefs = store.get();
         prefs.putInt(PREF_KEY, percent);
+        prefs.flush();
     }
 
     public boolean isDefault() {
@@ -98,6 +107,13 @@ public record TextScale(int percent) {
 
     public int scale(int size) {
         return (int) Math.round(scale((double) size));
+    }
+
+    /**
+     * The inverse of {@link #scale(int)}, to the nearest pixel
+     */
+    public int unscale(int size) {
+        return isDefault() ? size : (int) Math.round(size * 100D / percent);
     }
 
     /**
