@@ -52,7 +52,7 @@ java {
 }
 
 javafx {
-    version = "27.0.1"
+    version = "27.0.1.1"
     modules("javafx.base", "javafx.controls", "javafx.fxml", "javafx.graphics", "javafx.media", "javafx.swing")
 }
 
