@@ -8,6 +8,7 @@ nav = [
   { "Home" = "index.md" },
   { "Setup" = "setup.md" },
   { "Status Bar" = "statusbar.md" },
+  { "Architecture" = "architecture.md" },
   { "MBARI Docs" = "https://docs.mbari.org" },
 ]
 
