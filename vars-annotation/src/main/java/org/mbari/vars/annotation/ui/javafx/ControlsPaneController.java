@@ -17,6 +17,7 @@ import org.mbari.vars.annotation.ui.services.CachedReferenceNumberDecorator;
 import org.mbari.vars.annotation.ui.javafx.abpanel.AssocButtonPanesController;
 import org.mbari.vars.annotation.ui.javafx.buttons.*;
 import org.mbari.vars.annotation.ui.javafx.roweditor.RowEditorController;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.Collection;
 import java.util.prefs.Preferences;
@@ -45,9 +46,11 @@ public class ControlsPaneController {
                 .subscribe(e -> updateMediaControlPane(e.get()));
 
         emptyControlsPane = new Pane();
-        emptyControlsPane.setPrefSize(440, 80);
-        emptyControlsPane.setMaxSize(440, 80);
-        emptyControlsPane.setMinSize(440, 80);
+        var width = TextScale.current().scale(440);
+        var height = TextScale.current().scale(80);
+        emptyControlsPane.setPrefSize(width, height);
+        emptyControlsPane.setMaxSize(width, height);
+        emptyControlsPane.setMinSize(width, height);
 
         Runtime.getRuntime()
                 .addShutdownHook(new Thread(() -> saveDividerPositions(splitPaneKey, getRoot())));
@@ -85,6 +88,9 @@ public class ControlsPaneController {
     public FlowPane getButtonPane() {
         if (buttonPane == null) {
             buttonPane = new FlowPane();
+            // The wrap length sets the minimum height. If it doesn't grow with the icons, they push the concept buttons
+            // below off the window.
+            buttonPane.setPrefWrapLength(TextScale.current().scale(buttonPane.getPrefWrapLength()));
 
             Button deleteBtn = new Button();
             new DeleteSelectedAnnotationsBC(deleteBtn, toolBox);

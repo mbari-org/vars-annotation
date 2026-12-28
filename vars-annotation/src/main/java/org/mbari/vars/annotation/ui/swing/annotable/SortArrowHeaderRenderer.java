@@ -1,5 +1,7 @@
 package org.mbari.vars.annotation.ui.swing.annotable;
 
+import org.mbari.vars.annotation.ui.util.TextScale;
+
 import javax.swing.Icon;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -73,8 +75,8 @@ public class SortArrowHeaderRenderer implements TableCellRenderer {
 
     /** A small filled triangle: points up for ascending, down for descending. */
     static class ArrowIcon implements Icon {
-        private static final int WIDTH = 11;
-        private static final int HEIGHT = 7;
+        private static final int WIDTH = TextScale.current().scale(11);
+        private static final int HEIGHT = TextScale.current().scale(7);
         private final SortOrder sortOrder;
         private final Color color;
 

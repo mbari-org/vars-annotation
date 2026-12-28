@@ -24,6 +24,7 @@ import org.mbari.vcr4j.VideoState;
 //import org.mbari.vcr4j.rs422.RS422State;
 //import org.mbari.vcr4j.rs422.decorators.UserbitsAsTimeDecorator;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
@@ -66,7 +67,7 @@ public class MediaControlsFactoryImpl implements MediaControlsFactory {
         pane.setPadding(new Insets(10));
         var text = new Label("VCR Tapes are no longer supported for annotation");
         text.setPadding(new Insets(10));
-        text.setFont(Font.font(16));
+        text.setFont(Font.font(TextScale.current().scale(16)));
         text.getStyleClass().add("attention-button");
         pane.setCenter(text);
 //        pane.setPrefSize(440, 80);

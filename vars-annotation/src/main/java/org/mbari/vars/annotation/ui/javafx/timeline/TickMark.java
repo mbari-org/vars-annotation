@@ -7,6 +7,7 @@ import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.StrokeLineCap;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 record TickMark(int minute, Line tick, Label label) {
 
@@ -26,7 +27,7 @@ record TickMark(int minute, Line tick, Label label) {
             label.setTextFill(Color.valueOf("#B3A9A3"));
             label.layoutXProperty().bind(tick.startXProperty().subtract(label.widthProperty().divide(2)));
             label.layoutYProperty().bind(tick.startYProperty().subtract(offset * 2));
-            label.setStyle("-fx-font-weight: bold; -fx-font-size: 18px;");
+            label.setStyle("-fx-font-weight: bold; -fx-font-size: " + TextScale.current().scale(18) + "px;");
             parent.getChildren().addAll(tick, label);
         });
     }

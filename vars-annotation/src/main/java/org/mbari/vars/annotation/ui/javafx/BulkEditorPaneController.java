@@ -20,7 +20,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
 import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
@@ -46,6 +45,7 @@ import org.mbari.vars.annotation.ui.javafx.shared.DetailsDialog;
 import org.mbari.vars.annotation.ui.javafx.shared.FilteredComboBoxDecorator;
 import org.mbari.vars.annotation.ui.messages.ReloadServicesMsg;
 import org.mbari.vars.annotation.ui.messages.ShowExceptionAlert;
+import org.mbari.vars.annotation.ui.util.TextScale;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
 import org.mbari.vars.vampiresquid.sdk.r1.models.Media;
 
@@ -252,41 +252,41 @@ public class BulkEditorPaneController {
 
         Image moveAnnoImg = new Image(getClass()
                 .getResource("/images/buttons/row_replace.png").toExternalForm());
-        moveFramesButton.setGraphic(new ImageView(moveAnnoImg));
+        moveFramesButton.setGraphic(TextScale.current().icon(moveAnnoImg));
         moveFramesButton.setTooltip(new Tooltip(i18n.getString("bulkeditor.annotation.move.tooltip")));
         moveFramesButton.setOnAction(e -> moveAnnotations());
         moveFramesButton.setDisable(true);
 
         Image editAnnoImg = new Image(getClass()
                 .getResource("/images/buttons/row_edit.png").toExternalForm());
-        renameObservationsButton.setGraphic(new ImageView(editAnnoImg));
+        renameObservationsButton.setGraphic(TextScale.current().icon(editAnnoImg));
         renameObservationsButton.setTooltip(new Tooltip(i18n.getString("bulkeditor.annotation.rename.tooltip")));
         renameObservationsButton.setOnAction(e -> renameAnnotations());
         renameObservationsButton.setDisable(true);
 
         Image deleteAnnoImg = new Image(getClass()
                 .getResource("/images/buttons/row_delete.png").toExternalForm());
-        deleteObservationsButton.setGraphic(new ImageView(deleteAnnoImg));
+        deleteObservationsButton.setGraphic(TextScale.current().icon(deleteAnnoImg));
         deleteObservationsButton.setTooltip(new Tooltip(i18n.getString("bulkeditor.annotation.delete.tooltip")));
         deleteObservationsButton.setOnAction(e -> deleteAnnotations());
         deleteObservationsButton.setDisable(true);
 
         Image addAssImg = new Image(getClass()
                 .getResource("/images/buttons/branch_add.png").toExternalForm());
-        addAssociationButton.setGraphic(new ImageView(addAssImg));
+        addAssociationButton.setGraphic(TextScale.current().icon(addAssImg));
         addAssociationButton.setTooltip(new Tooltip(i18n.getString("bulkeditor.association.add.tooltip")));
         addAssociationButton.setOnAction(e -> addAssociations());
         addAssociationButton.setDisable(true);
 
         Image editAssImg = new Image(getClass()
                 .getResource("/images/buttons/branch_edit.png").toExternalForm());
-        replaceAssociationButton.setGraphic(new ImageView(editAssImg));
+        replaceAssociationButton.setGraphic(TextScale.current().icon(editAssImg));
         replaceAssociationButton.setTooltip(new Tooltip(i18n.getString("bulkeditor.association.edit.tooltip")));
         replaceAssociationButton.setDisable(true);
 
         Image deleteAssImg = new Image(getClass()
                 .getResource("/images/buttons/branch_delete.png").toExternalForm());
-        deleteAssociationButton.setGraphic(new ImageView(deleteAssImg));
+        deleteAssociationButton.setGraphic(TextScale.current().icon(deleteAssImg));
         deleteAssociationButton.setTooltip(new Tooltip(i18n.getString("bulkeditor.association.delete.tooltip")));
         deleteAssociationButton.setDisable(true);
         deleteAssociationButton.setOnAction(e -> deleteAssociations());
@@ -321,7 +321,7 @@ public class BulkEditorPaneController {
         FXMLLoader loader = new FXMLLoader(BulkEditorPaneController.class
                 .getResource("/fxml/BulkEditorPane.fxml"), bundle);
         try {
-            loader.load();
+            TextScale.current().scaleFixedSizes(loader.load());
             BulkEditorPaneController controller = loader.getController();
             controller.setEventBus(eventBus);
             controller.setAnnotations(annotations);

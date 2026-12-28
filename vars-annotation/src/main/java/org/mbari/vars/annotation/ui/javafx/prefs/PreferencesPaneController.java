@@ -1,13 +1,17 @@
 package org.mbari.vars.annotation.ui.javafx.prefs;
 
 import javafx.geometry.Insets;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
+import javafx.scene.layout.Pane;
+import javafx.stage.Screen;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.javafx.mlstage.MLSettingsPaneController;
 import org.mbari.vars.annotation.ui.javafx.raziel.RazielSettingsPaneController;
 import org.mbari.vars.annotation.ui.mediaplayers.MediaPlayers;
 import org.mbari.vars.annotation.ui.mediaplayers.SettingsPane;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +34,9 @@ public class PreferencesPaneController implements IPrefs {
     public TabPane getRoot() {
         if (root == null) {
             root = new TabPane();
-            root.setPrefSize(600, 600);
+            setPrefSize();
             addTab(RazielSettingsPaneController.newInstance());
+            addTab(new DisplaySettingsPaneController(toolBox.getI18nBundle()));
 //            addTab(LocalizationSettingsPaneController.newInstance(toolBox));
             addTab(MLSettingsPaneController.newInstance());
             loadMediaControlsSettingsPanes();
@@ -44,10 +49,31 @@ public class PreferencesPaneController implements IPrefs {
     private void addTab(SettingsPane controller) {
         var tab = new Tab(controller.getName());
         tab.setClosable(false);
-        tab.setContent(controller.getPane());
+        tab.setContent(TextScale.current().isDefault() ? controller.getPane() : scrollable(controller.getPane()));
         root.getTabs().add(tab);
         controller.getPane().setPadding(new Insets(20));
         prefs.add(controller);
+    }
+
+    /**
+     * Larger text needs a larger dialog, but it must still fit on the screen with its header and buttons
+     */
+    private void setPrefSize() {
+        var scale = TextScale.current();
+        var width = scale.scale(600D);
+        var height = scale.scale(600D);
+        if (!scale.isDefault()) {
+            var screen = Screen.getPrimary().getVisualBounds();
+            width = Math.min(width, screen.getWidth() - scale.scale(50D));
+            height = Math.min(height, screen.getHeight() - scale.scale(200D));
+        }
+        root.setPrefSize(width, height);
+    }
+
+    private static ScrollPane scrollable(Pane pane) {
+        var scrollPane = new ScrollPane(pane);
+        scrollPane.setFitToWidth(true);
+        return scrollPane;
     }
 
     private void loadMediaControlsSettingsPanes() {

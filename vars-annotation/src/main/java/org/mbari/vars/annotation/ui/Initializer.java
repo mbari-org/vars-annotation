@@ -9,6 +9,7 @@ import org.mbari.vars.annotation.services.Services;
 import org.mbari.vars.annotation.services.VarsServiceFactory;
 import org.mbari.vars.annotation.ui.mediaplayers.sharktopoda.SharktopodaSettingsPaneController;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -85,7 +86,9 @@ public class Initializer {
                 ResourceBundle bundle = ResourceBundle.getBundle("i18n",
                         Locale.getDefault());
 
-                String stylesheet = Initializer.class.getResource("/css/annotation.css").toExternalForm();
+                List<String> stylesheets = new ArrayList<>();
+                stylesheets.add(Initializer.class.getResource("/css/annotation.css").toExternalForm());
+                stylesheets.addAll(TextScale.current().stylesheets());
 
                 Data data = new Data();
                 Integer timeJump = SharktopodaSettingsPaneController.getTimeJump();
@@ -97,7 +100,7 @@ public class Initializer {
                         new EventBus(),
                         bundle,
                         getConfig(),
-                        Collections.singletonList(stylesheet),
+                        stylesheets,
                         Executors.newFixedThreadPool(Runtime.getRuntime().availableProcessors() * 2),
                         getAes());
             }

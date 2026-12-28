@@ -8,6 +8,7 @@ import javafx.scene.control.TableCell;
 import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
 import org.mbari.vars.annosaurus.sdk.r1.models.Association;
 import org.mbari.vars.annotation.ui.Initializer;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -61,7 +62,7 @@ public class AssociationsTableCell extends TableCell<Annotation, List<Associatio
             var sortedItems = FXCollections.observableArrayList(filteredItems);
             sortedItems.sort(alphabetical);
             listView.setItems(sortedItems);
-            listView.setPrefSize(listView.getWidth(), filteredItems.size() * 26);
+            listView.setPrefSize(listView.getWidth(), filteredItems.size() * TextScale.current().scale(26));
             setGraphic(listView);
         }
     }

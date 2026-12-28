@@ -13,6 +13,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.mbari.vars.annotation.AppVersion;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 /**
  * Splash screen shown while the application starts up.
@@ -39,35 +40,36 @@ public class SplashPreloader extends Preloader {
     public void start(Stage stage) {
         this.stage = stage;
 
+        var scale = TextScale.current();
         var imageView = new ImageView();
         var imageUrl = getClass().getResource("/images/splash/vars-splash.png");
         if (imageUrl != null) {
             imageView.setImage(new Image(imageUrl.toExternalForm()));
         }
-        imageView.setFitWidth(200);
+        imageView.setFitWidth(scale.scale(200));
         imageView.setPreserveRatio(true);
         imageView.setSmooth(true);
 
         var titleLabel = new Label("VARS Annotation");
-        titleLabel.setStyle("-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: " + TEXT + ";");
+        titleLabel.setStyle("-fx-font-size: " + scale.scale(24) + "px; -fx-font-weight: bold; -fx-text-fill: " + TEXT + ";");
 
         var versionLabel = new Label("Version " + AppVersion.version());
-        versionLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT + ";");
+        versionLabel.setStyle("-fx-font-size: " + scale.scale(12) + "px; -fx-text-fill: " + TEXT + ";");
 
         // Title and version read as one block, so keep them tight together
         var titleBox = new VBox(2, titleLabel, versionLabel);
         titleBox.setAlignment(Pos.CENTER);
 
         var progressBar = new ProgressBar(ProgressBar.INDETERMINATE_PROGRESS);
-        progressBar.setPrefWidth(260);
+        progressBar.setPrefWidth(scale.scale(260));
 
         statusLabel = new Label(" ");
-        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: " + TEXT + ";");
+        statusLabel.setStyle("-fx-font-size: " + scale.scale(12) + "px; -fx-text-fill: " + TEXT + ";");
 
         var root = new VBox(16, imageView, titleBox, progressBar, statusLabel);
         AppVersion.copyrightYear().ifPresent(year -> {
             var copyrightLabel = new Label("© " + year + " Monterey Bay Aquarium Research Institute");
-            copyrightLabel.setStyle("-fx-font-size: 10px; -fx-text-fill: " + TEXT + "; -fx-opacity: 0.7;");
+            copyrightLabel.setStyle("-fx-font-size: " + scale.scale(10) + "px; -fx-text-fill: " + TEXT + "; -fx-opacity: 0.7;");
             root.getChildren().add(copyrightLabel);
         });
         root.setAlignment(Pos.CENTER);

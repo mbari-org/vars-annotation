@@ -14,6 +14,7 @@ import org.mbari.vars.vampiresquid.sdk.r1.models.Media;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.events.*;
 import org.mbari.vars.annotation.ui.mediaplayers.MediaPlayer;
+import org.mbari.vars.annotation.ui.util.TextScale;
 import org.reactivestreams.Subscription;
 
 import java.util.ArrayList;
@@ -21,7 +22,7 @@ import java.util.List;
 
 public class TimelineController {
 
-    public static final int OFFSET = 10;
+    public static final int OFFSET = TextScale.current().scale(10);
 
 
     private final UIToolBox toolBox;

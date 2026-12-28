@@ -21,7 +21,7 @@ public class FXMLUtils {
         FXMLLoader loader = new FXMLLoader(clazz.getResource(fxmlPath), i18n);
 
         try {
-            loader.load();
+            TextScale.current().scaleFixedSizes(loader.load());
             return loader.getController();
         }
         catch (Exception e) {

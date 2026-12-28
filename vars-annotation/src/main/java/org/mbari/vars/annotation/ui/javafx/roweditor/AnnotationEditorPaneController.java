@@ -29,6 +29,7 @@ import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
 import org.mbari.vars.annosaurus.sdk.r1.models.Association;
 import org.mbari.vars.annotation.ui.javafx.shared.FilteredComboBoxDecorator;
 import org.mbari.vars.annotation.ui.messages.SeekMsg;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 public class AnnotationEditorPaneController {
 
@@ -260,7 +261,7 @@ public class AnnotationEditorPaneController {
                 .getResource("/fxml/AnnotationEditorPane.fxml"), bundle);
 
         try {
-            loader.load();
+            TextScale.current().scaleFixedSizes(loader.load());
             return loader.getController();
         }
         catch (Exception e) {

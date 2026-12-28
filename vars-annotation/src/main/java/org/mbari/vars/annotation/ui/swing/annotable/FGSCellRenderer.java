@@ -4,6 +4,7 @@ import org.mbari.vars.annosaurus.sdk.r1.models.Annotation;
 import org.mbari.vars.annotation.ui.javafx.Icons;
 import org.mbari.vars.annotation.ui.javafx.annotable.FGSValue;
 import org.mbari.vars.annotation.ui.swing.JIcons;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import javax.swing.*;
 import javax.swing.table.TableCellRenderer;
@@ -46,8 +47,9 @@ public class FGSCellRenderer extends JPanel implements TableCellRenderer {
         var label = new JLabel();
         label.setText("");
         label.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
-        var disabledFontIcon = JIcons.asSwing(disabledIcon, 20, defaultColor);
-        var fontIcon = JIcons.asSwing(icon, 20, color);
+        var size = TextScale.current().scale(20);
+        var disabledFontIcon = JIcons.asSwing(disabledIcon, size, defaultColor);
+        var fontIcon = JIcons.asSwing(icon, size, color);
         label.setDisabledIcon(disabledFontIcon);
         label.setIcon(fontIcon);
         label.setName(name);

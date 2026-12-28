@@ -14,6 +14,7 @@ import org.mbari.vars.annotation.ui.Initializer;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.javafx.shared.FilteredComboBoxDecorator;
 import org.mbari.vars.annotation.ui.javafx.shared.HierarchicalConceptComboBoxDecorator;
+import org.mbari.vars.annotation.ui.util.TextScale;
 import org.mbari.vars.oni.sdk.r1.models.ConceptAssociationTemplate;
 
 import java.util.List;
@@ -84,7 +85,7 @@ public class AssocSelectionPaneController {
         FXMLLoader loader = new FXMLLoader(AssocSelectionPaneController.class
                 .getResource("/fxml/AssociationSelectionPane.fxml"), toolBox.getI18nBundle());
         try {
-            loader.load();
+            TextScale.current().scaleFixedSizes(loader.load());
             return loader.getController();
         }
         catch (Exception e) {

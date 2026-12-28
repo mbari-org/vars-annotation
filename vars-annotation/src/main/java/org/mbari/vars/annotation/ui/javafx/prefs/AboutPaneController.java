@@ -17,6 +17,7 @@ import org.mbari.vars.annotation.services.raziel.Raziel;
 import org.mbari.vars.annotation.ui.Initializer;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.mediaplayers.SettingsPane;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -42,17 +43,18 @@ public class AboutPaneController implements SettingsPane {
     }
 
     private void init() {
+        var scale = TextScale.current();
         var imageView = new ImageView();
         var imageUrl = getClass().getResource("/images/splash/vars-splash.png");
         if (imageUrl != null) {
             imageView.setImage(new Image(imageUrl.toExternalForm()));
         }
-        imageView.setFitWidth(120);
+        imageView.setFitWidth(scale.scale(120));
         imageView.setPreserveRatio(true);
         imageView.setSmooth(true);
 
         var titleLabel = new Label("VARS Annotation");
-        titleLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
+        titleLabel.setStyle("-fx-font-size: " + scale.scale(20) + "px; -fx-font-weight: bold;");
 
         var versionLabel = new Label(i18n.getString("about.version") + " " + AppVersion.version());
 
@@ -60,7 +62,7 @@ public class AboutPaneController implements SettingsPane {
         header.setAlignment(Pos.CENTER);
         AppVersion.copyrightYear().ifPresent(year -> {
             var copyrightLabel = new Label("© " + year + " Monterey Bay Aquarium Research Institute");
-            copyrightLabel.setStyle("-fx-font-size: 11px; -fx-opacity: 0.7;");
+            copyrightLabel.setStyle("-fx-font-size: " + scale.scale(11) + "px; -fx-opacity: 0.7;");
             header.getChildren().add(copyrightLabel);
         });
 

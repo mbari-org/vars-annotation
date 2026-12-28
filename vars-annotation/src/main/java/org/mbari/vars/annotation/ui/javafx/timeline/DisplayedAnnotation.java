@@ -14,6 +14,7 @@ import org.mbari.vars.annotation.ui.Initializer;
 import org.mbari.vars.annotation.ui.events.AnnotationsSelectedEvent;
 import org.mbari.vars.annotation.ui.messages.SeekMsg;
 import org.mbari.vars.annotation.ui.util.ColorUtil;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.List;
 
@@ -58,7 +59,9 @@ record DisplayedAnnotation(Annotation annotation, Label label, Line line) {
             var fillHex = ColorUtil.stringToHexColor(annotation.getConcept(), 0.7);
             var fill = Color.web(fillHex, 0.7);
 
-            label.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: " + fillHex + ";");
+            var normalSize = TextScale.current().scale(16);
+            var hoverSize = TextScale.current().scale(18);
+            label.setStyle("-fx-font-weight: bold; -fx-font-size: " + normalSize + "px; -fx-text-fill: " + fillHex + ";");
 
             label.setOnMouseClicked(evt -> {
                 var e = new AnnotationsSelectedEvent(DisplayedAnnotation.class, List.of(annotation));
@@ -90,14 +93,14 @@ record DisplayedAnnotation(Annotation annotation, Label label, Line line) {
             label.setOnMouseEntered(evt -> Platform.runLater(() -> {
                 line.setStroke(heavyStroke);
                 line.setStrokeWidth(3);
-                label.setStyle("-fx-font-weight: bold; -fx-font-size: 18px; -fx-text-fill: " + heavyStrokeHex + ";");
+                label.setStyle("-fx-font-weight: bold; -fx-font-size: " + hoverSize + "px; -fx-text-fill: " + heavyStrokeHex + ";");
                 label.setText(annotation.getConcept());
             }));
 
             label.setOnMouseExited(evt -> Platform.runLater(() -> {
                 line.setStroke(lightStroke);
                 line.setStrokeWidth(3);
-                label.setStyle("-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: " + fillHex + ";");
+                label.setStyle("-fx-font-weight: bold; -fx-font-size: " + normalSize + "px; -fx-text-fill: " + fillHex + ";");
                 label.setText(shortName);
             }));
 

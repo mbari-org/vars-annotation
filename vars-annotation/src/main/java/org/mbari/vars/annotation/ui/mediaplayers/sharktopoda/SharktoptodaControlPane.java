@@ -27,6 +27,7 @@ import org.mbari.vars.annotation.ui.javafx.controls.JFXSlider;
 import org.mbari.vars.annotation.ui.mediaplayers.MediaPlayer;
 import org.mbari.vars.annotation.ui.javafx.Icons;
 import org.mbari.vars.vampiresquid.sdk.r1.models.Media;
+import org.mbari.vars.annotation.ui.util.TextScale;
 import org.mbari.vcr4j.VideoError;
 import org.mbari.vcr4j.VideoIndex;
 import org.mbari.vcr4j.VideoState;
@@ -47,10 +48,11 @@ import java.util.Optional;
 public class SharktoptodaControlPane extends Pane {
     private static final Loggers log = new Loggers(SharktoptodaControlPane.class);
 
-    // The size of this control is fixed
-    private static final double WIDTH = 440;
-    private static final double HEIGHT = 80;
-    private static final double TIME_FONT_SIZE = 13;
+    // The size of this control is fixed, apart from the user's text size setting
+    private static final TextScale SCALE = TextScale.current();
+    private static final double WIDTH = SCALE.scale(440D);
+    private static final double HEIGHT = SCALE.scale(80D);
+    private static final double TIME_FONT_SIZE = SCALE.scale(13D);
 
     private final UIToolBox toolBox;
     private final DateTimeFormatter timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS'Z'")
@@ -109,8 +111,8 @@ public class SharktoptodaControlPane extends Pane {
      * </pre>
      */
     private void doLayout() {
-        double sideWidth = 116;   // width of the speed slider / recorded time columns
-        double timeWidth = 70;    // width of the elapsed / duration labels (8 monospaced chars plus label padding)
+        double sideWidth = SCALE.scale(116D);   // width of the speed slider / recorded time columns
+        double timeWidth = SCALE.scale(70D);    // width of the elapsed / duration labels (8 monospaced chars plus label padding)
 
         // --- Top row: speed | transport controls | recorded time
         Slider speed = getSpeedSlider();
@@ -172,7 +174,9 @@ public class SharktoptodaControlPane extends Pane {
         getChildren().add(content);
     }
 
-    private static void sizeButton(Button button, double width, double height) {
+    private static void sizeButton(Button button, double unscaledWidth, double unscaledHeight) {
+        double width = SCALE.scale(unscaledWidth);
+        double height = SCALE.scale(unscaledHeight);
         button.setMinSize(width, height);
         button.setPrefSize(width, height);
         button.setMaxSize(width, height);
@@ -184,7 +188,7 @@ public class SharktoptodaControlPane extends Pane {
             double v = 4.0 * 1000;
 
             speedSlider = new JFXSlider(0, v, 2000);
-            speedSlider.setPrefWidth(130);
+            speedSlider.setPrefWidth(SCALE.scale(130D));
             speedSlider.setIndicatorPosition(JFXSlider.IndicatorPosition.RIGHT);
             String tooltip = toolBox.getI18nBundle().getString("mediaplayer.sharktopoda.speedslider.tooltip");
             speedSlider.setTooltip(new Tooltip(tooltip));
@@ -274,7 +278,7 @@ public class SharktoptodaControlPane extends Pane {
         if (scrubber == null) {
             // The scrubber represents the position into the video in Millisecs
             scrubber = new JFXSlider(0, 1000, 0);
-            scrubber.setPrefWidth(200);
+            scrubber.setPrefWidth(SCALE.scale(200D));
 
             // TODO THis is useful with JFoenix. Can I recreate in JavaFX?
             StringBinding binding = Bindings.createStringBinding(() ->

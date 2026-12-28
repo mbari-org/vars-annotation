@@ -13,15 +13,18 @@ import org.mbari.vars.vampiresquid.sdk.r1.models.Media;
 import org.mbari.vars.annotation.ui.Data;
 import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.messages.SeekMsg;
+import org.mbari.vars.annotation.ui.util.TextScale;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
 
 import org.jdesktop.swingx.table.DefaultTableColumnModelExt;
 import org.jdesktop.swingx.table.TableColumnExt;
 
 import javax.swing.*;
+import javax.swing.plaf.FontUIResource;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.prefs.Preferences;
@@ -31,6 +34,7 @@ public class JXAnnotationTableController {
     private final UIToolBox toolBox;
     private final AnnotationTableModel tableModel;
     private JXTable table;
+    private final TextScale textScale = TextScale.current();
     private static final Loggers log = new Loggers(JXAnnotationTableController.class);
     private final AtomicReference<User> currentUser = new AtomicReference<>(null);
     public static final String PREF_CP_NODE = "org.mbari.vars.annotation.ui.swing.annotable.JXAnnotationTableController";
@@ -122,6 +126,7 @@ public class JXAnnotationTableController {
 
     public JXTable getTable() {
         if (table == null) {
+            scaleSwingFonts();
             var tableColumnModel = tableModel.getTableColumnModel();
             table = new JXTable(tableModel, tableColumnModel);
 //            table.setRowSorter(new TableSortController<>());
@@ -148,8 +153,14 @@ public class JXAnnotationTableController {
 
             // Make the font a little larger
             var font = table.getFont();
-            var newFont = font.deriveFont(font.getSize() * 1.1F);
+            var newFont = font.deriveFont((float) textScale.scale(font.getSize() * 1.1F));
             table.setFont(newFont);
+            if (!textScale.isDefault()) {
+                // Rows get their height from the association column. This is for when it's hidden.
+                table.setRowHeight(textScale.scale(table.getRowHeight()));
+                ((DefaultTableColumnModelExt) tableColumnModel).getColumns(true)
+                        .forEach(c -> c.setPreferredWidth(textScale.scale(c.getPreferredWidth())));
+            }
             table.setSortable(true);
             table.setAutoscrolls(true);
             table.setColumnControlVisible(true);
@@ -211,6 +222,24 @@ public class JXAnnotationTableController {
 
         }
         return table;
+    }
+
+    /**
+     * Scales the header, menus and tooltips. The menu that shows and hides columns is built by
+     * JXTable, so set the defaults they all use. Starts from the look and feel's own fonts, so that
+     * calling it again doesn't scale them twice.
+     */
+    private void scaleSwingFonts() {
+        if (textScale.isDefault()) {
+            return;
+        }
+        for (var key : List.of("TableHeader.font", "PopupMenu.font", "Menu.font", "MenuItem.font",
+                "CheckBoxMenuItem.font", "RadioButtonMenuItem.font", "ToolTip.font")) {
+            var font = UIManager.getLookAndFeelDefaults().getFont(key);
+            if (font != null) {
+                UIManager.put(key, new FontUIResource(font.deriveFont((float) textScale.scale(font.getSize2D()))));
+            }
+        }
     }
 
     private void loadPreferences(User user) {

@@ -4,6 +4,7 @@ import javafx.scene.control.*;
 import org.mbari.vars.oni.sdk.r1.models.ConceptAssociationTemplate;
 import org.mbari.vars.oni.sdk.r1.models.Details;
 import org.mbari.vars.annotation.ui.UIToolBox;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 import java.util.Optional;
 import java.util.ResourceBundle;
@@ -28,7 +29,7 @@ public class DetailsDialog extends Dialog<Details> {
         dialogPane.getButtonTypes().addAll(ok, cancel);
         dialogPane.setContent(controller.getRoot());
         dialogPane.getStylesheets().addAll(toolBox.getStylesheets());
-        dialogPane.setPrefWidth(700);
+        dialogPane.setPrefWidth(TextScale.current().scale(700));
         Button okButton = (Button) dialogPane.lookupButton(ok);
 
         // When search textfield is focused disable defautl button or it

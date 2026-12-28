@@ -18,6 +18,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.stage.Window;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
 import org.mbari.vars.annotation.etc.jdk.Strings;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 
 import java.util.function.Predicate;
@@ -243,7 +244,7 @@ public class FilteredComboBoxDecorator<T>  {
             double posX = stage.getX() +
                     comboBox.localToScene(comboBox.getBoundsInLocal()).getMinX() + 4;
             double posY = stage.getY() +
-                    comboBox.localToScene(comboBox.getBoundsInLocal()).getMinY() - 29;
+                    comboBox.localToScene(comboBox.getBoundsInLocal()).getMinY() - TextScale.current().scale(29);
             comboBox.getTooltip().show(stage, posX, posY);
         }
     }

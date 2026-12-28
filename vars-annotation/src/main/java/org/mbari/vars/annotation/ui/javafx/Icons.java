@@ -5,6 +5,7 @@ import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
 import org.kordamp.ikonli.material2.Material2MZ;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 /**
  * @author Brian Schlining
@@ -82,9 +83,12 @@ public enum Icons {
         this.ikon = ikon;
     }
 
+    /**
+     * @param size The size at 100%. The user's text size setting is applied to it.
+     */
     public Text size(int size) {
         FontIcon icon = new FontIcon(ikon);
-        icon.setIconSize(size);
+        icon.setIconSize(TextScale.current().scale(size));
         icon.getStyleClass().add("glyph-icon");
         return icon;
     }

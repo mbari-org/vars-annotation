@@ -19,6 +19,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import org.mbari.vars.annotation.ui.util.TextScale;
 
 /**
  * @author Brian Schlining
@@ -63,9 +64,11 @@ public class ShipControlPane extends StackPane {
         }), new KeyFrame(Duration.seconds(1)));
         clock.setCycleCount(Animation.INDEFINITE);
         clock.play();
-        setPrefSize(440, 80);
-        setMaxSize(440, 80);
-        setMinSize(440, 80);
+        var width = TextScale.current().scale(440);
+        var height = TextScale.current().scale(80);
+        setPrefSize(width, height);
+        setMaxSize(width, height);
+        setMinSize(width, height);
         setAlignment(Pos.CENTER_RIGHT);
         getChildren().add(label);
 
