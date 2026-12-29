@@ -13,6 +13,7 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.mbari.vars.annotation.AppVersion;
+import org.mbari.vars.annotation.ui.util.UiZoom;
 
 /**
  * Splash screen shown while the application starts up.
@@ -38,6 +39,7 @@ public class SplashPreloader extends Preloader {
     @Override
     public void start(Stage stage) {
         this.stage = stage;
+        UiZoom.current().install(); // Before the first window is shown
 
         var imageView = new ImageView();
         var imageUrl = getClass().getResource("/images/splash/vars-splash.png");

@@ -32,6 +32,7 @@ public class PreferencesPaneController implements IPrefs {
             root = new TabPane();
             root.setPrefSize(600, 600);
             addTab(RazielSettingsPaneController.newInstance());
+            addTab(new DisplaySettingsPaneController(toolBox.getI18nBundle(), toolBox.getEventBus()));
 //            addTab(LocalizationSettingsPaneController.newInstance(toolBox));
             addTab(MLSettingsPaneController.newInstance());
             loadMediaControlsSettingsPanes();

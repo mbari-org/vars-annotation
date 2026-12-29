@@ -18,6 +18,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.stage.Window;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
 import org.mbari.vars.annotation.etc.jdk.Strings;
+import org.mbari.vars.annotation.ui.util.UiZoom;
 
 
 import java.util.function.Predicate;
@@ -234,7 +235,8 @@ public class FilteredComboBoxDecorator<T>  {
             // JavaFX's Metal pipeline can crash rendering into the old one (issue #208). Long filters
             // get a leading ellipsis so the most recently typed characters stay visible.
             Tooltip tooltip = comboBox.getTooltip();
-            double width = Math.max(comboBox.getWidth(), MIN_TOOLTIP_WIDTH);
+            double zoom = UiZoom.current().factor(); // The tooltip is not zoomed with the combobox
+            double width = Math.max(comboBox.getWidth(), MIN_TOOLTIP_WIDTH) * zoom;
             tooltip.setMinWidth(width);
             tooltip.setPrefWidth(width);
             tooltip.setMaxWidth(width);
@@ -243,7 +245,7 @@ public class FilteredComboBoxDecorator<T>  {
             double posX = stage.getX() +
                     comboBox.localToScene(comboBox.getBoundsInLocal()).getMinX() + 4;
             double posY = stage.getY() +
-                    comboBox.localToScene(comboBox.getBoundsInLocal()).getMinY() - 29;
+                    comboBox.localToScene(comboBox.getBoundsInLocal()).getMinY() - 29 * zoom;
             comboBox.getTooltip().show(stage, posX, posY);
         }
     }
