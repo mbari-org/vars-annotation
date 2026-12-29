@@ -40,6 +40,9 @@ public class FilteredComboBoxDecoratorTest {
             latch.countDown(); // already started
         }
         latch.await(10, TimeUnit.SECONDS);
+        // Otherwise JavaFX can shut down when a test closes its window. It can't be started again, so
+        // every later test in this JVM that uses it would time out.
+        Platform.setImplicitExit(false);
     }
 
     private static <T> T fx(Callable<T> c) throws Exception {

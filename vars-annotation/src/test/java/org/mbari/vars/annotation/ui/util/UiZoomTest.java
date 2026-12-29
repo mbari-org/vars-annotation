@@ -50,7 +50,7 @@ public class UiZoomTest {
             }
         };
         assertThrows(BackingStoreException.class, () -> UiZoom.savePercent(() -> readOnly, 150));
-        assertThrows(IllegalArgumentException.class, () -> UiZoom.savePercent(() -> prefs, 110));
+        assertThrows(IllegalArgumentException.class, () -> UiZoom.savePercent(() -> prefs, 115));
     }
 
     @Test

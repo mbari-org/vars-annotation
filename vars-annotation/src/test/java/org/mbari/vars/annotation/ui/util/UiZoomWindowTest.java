@@ -120,9 +120,12 @@ public class UiZoomWindowTest {
         onFx(() -> {
             var popup = Window.getWindows().stream()
                     .filter(PopupControl.class::isInstance)
+                    .map(PopupControl.class::cast)
                     .findFirst()
                     .orElseThrow();
-            assertEquals(300, popup.getWidth(), 5);
+            // Not the width of the popup, that includes the list's shadow
+            var list = (Region) popup.getSkin().getNode();
+            assertEquals(300, list.getWidth(), 5);
             comboBox.hide();
             return null;
         });

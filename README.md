@@ -18,6 +18,52 @@ VARS Uses libraries in [mbari-org/maven](https://github.com/mbari-org/maven). Yo
 .\gradlew clean jpackage --info -P"gpr.user"=my_github_username -P"gpr.key"=my_github_token
 ```
 
+### Running tests
+
+```bash
+# Unit tests
+./gradlew test
+
+# A single test class
+./gradlew test --tests "*AESTest"
+```
+
+The HTML report is written to `vars-annotation/build/reports/tests/test/index.html`.
+
+#### JavaFX tests
+
+Tests that open windows are skipped unless the `FXTESTS` environment variable is `true`. Run them from a desktop session, since windows will appear briefly on your screen:
+
+```bash
+# All unit tests, including the JavaFX ones
+FXTESTS=true ./gradlew test
+
+# A single JavaFX test class
+FXTESTS=true ./gradlew test --tests "*UiZoomWindowTest"
+```
+
+In Windows PowerShell, set the variable first: `$env:FXTESTS = "true"; .\gradlew test`
+
+To run without a display, e.g. over SSH, use JavaFX's headless platform:
+
+```bash
+FXTESTS=true JAVA_TOOL_OPTIONS="-Dglass.platform=Headless -Dprism.order=sw" ./gradlew test
+```
+
+- Some tests that aren't skipped also start JavaFX. Without a display, set `JAVA_TOOL_OPTIONS` as above even if you leave out `FXTESTS`.
+- `JFXUtilitiesAttentionTest` doesn't fully pass on the headless platform. Run it on a real display.
+- If many JavaFX tests fail with a `TimeoutException` or "Timed out waiting for the FX thread", JavaFX isn't responding, usually because there is no usable display or an earlier test shut it down. Try the headless platform or run the test class on its own.
+
+A test that opens a window should be annotated with `@EnabledIfEnvironmentVariable(named = "FXTESTS", matches = "true")`. It also has to call `Platform.setImplicitExit(false)` after starting JavaFX, e.g. in `@BeforeAll`. Otherwise JavaFX can shut down when the test closes its last window. All tests share one JVM and JavaFX can't be started twice in it, so later JavaFX tests then fail with timeouts. It depends on timing, so it doesn't happen on every run.
+
+#### Integration tests
+
+These need running backend services, see [vars-quickstart-public](https://github.com/mbari-org/vars-quickstart-public). The tests don't use the login saved by the app. They read the service URLs and client secrets from [reference.conf](vars-annotation/src/integTest/resources/reference.conf), which defaults to `localhost` (except the machine learning service, an MBARI-internal server) and can be overridden with environment variables such as `ANNOTATION_SERVICE_URL`. Use test services, not production, because some tests write data.
+
+```bash
+./gradlew integrationTest
+```
+
 ### Code signing for Macs
 
 ```bash
