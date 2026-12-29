@@ -9,6 +9,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import org.mbari.vars.annotation.ui.util.UiZoom;
 
 /**
  * @author Brian Schlining
@@ -18,6 +19,7 @@ public class ImageStage extends Stage {
 
     private ImageView imageView;
     private ImageViewExt imageViewExt;
+    private BorderPane root;
 
     public ImageStage() {
         initialize();
@@ -36,9 +38,11 @@ public class ImageStage extends Stage {
 
         imageViewExt = new ImageViewExt(imageView);
 
-        BorderPane root = new BorderPane(imageView);
-        imageView.fitWidthProperty().bind(widthProperty());
-        imageView.fitHeightProperty().bind(heightProperty());
+        root = new BorderPane(imageView);
+        // The size of the window is not zoomed but the size of the image is
+        var zoom = UiZoom.current().factor();
+        imageView.fitWidthProperty().bind(widthProperty().divide(zoom));
+        imageView.fitHeightProperty().bind(heightProperty().divide(zoom));
 
         Scene scene = new Scene(root);
         scene.setFill(Color.BLACK);
@@ -50,7 +54,7 @@ public class ImageStage extends Stage {
     }
 
     public BorderPane getRoot() {
-        return (BorderPane) getScene().getRoot();
+        return root;
     }
 
     public Image getImage() {

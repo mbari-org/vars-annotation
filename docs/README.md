@@ -65,3 +65,5 @@ Once the backend is running:
 4. Click **Test** to verify the connection, then click **OK**.
 
 See the [setup guide](setup.md) for detailed configuration instructions, including video player setup.
+
+If text and buttons are too small on your monitor, see [display settings](display.md) to enlarge the interface.

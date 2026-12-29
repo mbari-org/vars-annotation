@@ -5,6 +5,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Control;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 
 import java.util.function.Supplier;
@@ -137,5 +139,16 @@ public class JFXUtilities {
         Preferences prefs = Preferences.userNodeForPackage(clazz);
         prefs.putDouble(WIDTH_KEY, stage.getWidth());
         prefs.putDouble(HEIGHT_KEY, stage.getHeight());
+    }
+
+    /**
+     * Resizes the window of a dialog that's showing, after changing its text. On its own
+     * {@link javafx.stage.Window#sizeToScene()} ignores that the text wraps and makes it too low.
+     */
+    public static void fitHeight(DialogPane pane) {
+        pane.setMinHeight(Region.USE_COMPUTED_SIZE); // Or it couldn't get lower than last time
+        pane.applyCss();
+        pane.setMinHeight(pane.prefHeight(pane.getWidth()));
+        pane.getScene().getWindow().sizeToScene();
     }
 }

@@ -25,6 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public class ImageStage2 extends Stage {
     private ImagePaneController imagePaneController;
+    private BorderPane root;
     private final List<Localization<RectangleView, ImageView>> localizations = new CopyOnWriteArrayList<>();
     private static final Loggers log = new Loggers(ImageStage2.class);
 
@@ -52,7 +53,7 @@ public class ImageStage2 extends Stage {
         imagePaneController = new ImagePaneController(imageView);
         var pane = imagePaneController.getPane();
 
-        BorderPane root = new BorderPane(pane);
+        root = new BorderPane(pane);
         root.widthProperty()
                 .addListener((obs, oldv, newv) -> pane.setPrefWidth(newv.doubleValue()));
         root.heightProperty()
@@ -65,7 +66,7 @@ public class ImageStage2 extends Stage {
     }
 
     public BorderPane getRoot() {
-        return (BorderPane) getScene().getRoot();
+        return root;
     }
 
     public void setAnnotation(Annotation annotation, Image image) {

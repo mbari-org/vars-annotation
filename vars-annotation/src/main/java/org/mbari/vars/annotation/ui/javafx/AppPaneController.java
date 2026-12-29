@@ -46,6 +46,7 @@ import org.mbari.vars.annotation.ui.swing.annotable.Colors;
 import org.mbari.vars.annotation.ui.swing.annotable.JXAnnotationTableController;
 import org.mbari.vars.annotation.ui.util.JFXUtilities;
 import org.mbari.vars.annotation.etc.jdk.Loggers;
+import org.mbari.vars.annotation.ui.util.UiZoom;
 
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicScrollBarUI;
@@ -492,7 +493,7 @@ public class AppPaneController {
 
             VBox vbox = new VBox(remoteButton, localButton, realtimeButton);
 
-            openPopOver = new PopOver(vbox);
+            openPopOver = new PopOver(UiZoom.current().zoom(vbox));
 
         }
         return openPopOver;

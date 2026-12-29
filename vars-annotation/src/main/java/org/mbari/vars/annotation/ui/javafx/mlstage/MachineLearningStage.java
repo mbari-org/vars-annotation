@@ -33,6 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class MachineLearningStage extends Stage {
 
     private ImagePaneController imagePaneController;
+    private BorderPane root;
     private final List<Localization<RectangleView, ImageView>> localizations = new CopyOnWriteArrayList<>();
     private static final Loggers log = new Loggers(ImageStage2.class);
     private VBox rightPane = new VBox();
@@ -80,7 +81,7 @@ public class MachineLearningStage extends Stage {
         // size; JavaFX re-sizes an unsized stage to that pref on every show(), so
         // the window grew on every use until it was too large to render. The
         // BorderPane already resizes its center to fill the available space.
-        BorderPane root = new BorderPane(new StackPane(pane, loadingPane));
+        root = new BorderPane(new StackPane(pane, loadingPane));
 
         var scrollPane = new ScrollPane();
         scrollPane.setContent(rightPane);
@@ -151,7 +152,7 @@ public class MachineLearningStage extends Stage {
     }
 
     public BorderPane getRoot() {
-        return (BorderPane) getScene().getRoot();
+        return root;
     }
 
     public ImagePaneController getImagePaneController() {

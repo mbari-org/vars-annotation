@@ -23,6 +23,7 @@ import java.net.URI;
 import java.util.Comparator;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 public class RazielSettingsPaneController implements SettingsPane {
@@ -56,6 +57,7 @@ public class RazielSettingsPaneController implements SettingsPane {
 
     private String name;
     private final Loggers log = new Loggers(getClass());
+    private CompletableFuture<Void> saved = CompletableFuture.completedFuture(null);
 
     @FXML
     void initialize() {
@@ -155,9 +157,14 @@ public class RazielSettingsPaneController implements SettingsPane {
 
     @Override
     public void save() {
+        if (saved.isDone()) {
+            saved = CompletableFuture.completedFuture(null); // Forget an earlier failure
+        }
         parseRazielConnectionParams().ifPresent(rcp -> {
             // Raziel checks the credentials and builds the login file. Only if that works do we
             // replace raziel.txt, so bad credentials never clobber a working file.
+            var done = new CompletableFuture<Void>();
+            saved = done;
             Raziel.encode(rcp)
                     .whenComplete((loginFile, ex) -> {
                         if (ex != null) {
@@ -165,6 +172,7 @@ public class RazielSettingsPaneController implements SettingsPane {
                             log.atWarn()
                                     .withCause(ex)
                                     .log("Failed to get a login file from Raziel at " + rcp.url());
+                            done.completeExceptionally(ex);
                             return;
                         }
                         try {
@@ -175,8 +183,10 @@ public class RazielSettingsPaneController implements SettingsPane {
                             log.atWarn()
                                     .withCause(e)
                                     .log("Failed to save the Raziel login file");
+                            done.completeExceptionally(e);
                             return;
                         }
+                        done.complete(null);
                         Platform.runLater(() -> {
                             var toolbox = Initializer.getToolBox();
                             var services = Initializer.loadServices();
@@ -190,6 +200,11 @@ public class RazielSettingsPaneController implements SettingsPane {
         });
         endpointStatusPane.getChildren().clear();
 
+    }
+
+    @Override
+    public CompletableFuture<Void> saved() {
+        return saved;
     }
 
     @Override
