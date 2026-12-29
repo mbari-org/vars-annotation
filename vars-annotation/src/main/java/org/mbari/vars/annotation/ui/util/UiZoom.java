@@ -47,7 +47,7 @@ import java.util.prefs.Preferences;
 public record UiZoom(int percent) {
 
     public static final int DEFAULT_PERCENT = 100;
-    public static final List<Integer> PRESETS = List.of(DEFAULT_PERCENT, 125, 150, 175, 200);
+    public static final List<Integer> PRESETS = List.of(DEFAULT_PERCENT, 110, 125, 150, 175, 200);
     public static final String PREF_KEY = "ui-zoom-percent";
 
     /**
@@ -347,14 +347,31 @@ public record UiZoom(int percent) {
             return content.prefWidth(unzoom(height)) * getFactor();
         }
 
+        /**
+         * A window asks for the height without giving a width. For a dialog that's the height its text
+         * would have if it didn't wrap, which cuts off the bottom of the dialog, where its buttons are.
+         */
         @Override
         protected double computePrefHeight(double width) {
-            return content.prefHeight(unzoom(width)) * getFactor();
+            var contentWidth = width < 0 ? content.prefWidth(-1) : unzoom(width);
+            return content.prefHeight(contentWidth) * getFactor();
         }
 
         @Override
         protected void layoutChildren() {
-            content.resizeRelocate(0, 0, getWidth() / getFactor(), getHeight() / getFactor());
+            var height = getHeight() / getFactor();
+            if (content instanceof DialogPane dialogPane) {
+                // It grows to the height of its scene, which is zoomed, so its buttons would end up below
+                // the window. Only limited during layout, or it couldn't ask for more height later.
+                var maxHeight = dialogPane.getMaxHeight();
+                dialogPane.setMaxHeight(height);
+                dialogPane.resizeRelocate(0, 0, getWidth() / getFactor(), height);
+                dialogPane.layout();
+                dialogPane.setMaxHeight(maxHeight);
+            }
+            else {
+                content.resizeRelocate(0, 0, getWidth() / getFactor(), height);
+            }
         }
     }
 }

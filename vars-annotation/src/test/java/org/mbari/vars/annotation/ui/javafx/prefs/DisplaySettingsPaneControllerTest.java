@@ -11,6 +11,7 @@ import org.mbari.vars.annotation.ui.messages.ShowNonfatalErrorAlert;
 import org.mbari.vars.annotation.ui.util.UiZoom;
 
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.ResourceBundle;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -21,6 +22,7 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Needs a display, so it only runs with <code>FXTESTS=true ./gradlew test</code> */
 @EnabledIfEnvironmentVariable(named = "FXTESTS", matches = "true")
@@ -42,7 +44,7 @@ public class DisplaySettingsPaneControllerTest {
         prefs.put(UiZoom.PREF_KEY, "not a number");
 
         CompletableFuture.runAsync(() -> {
-            var controller = new DisplaySettingsPaneController(ResourceBundle.getBundle("i18n"), new EventBus(), () -> prefs);
+            var controller = new DisplaySettingsPaneController(ResourceBundle.getBundle("i18n"), new EventBus(), () -> prefs, 100);
             @SuppressWarnings("unchecked")
             var comboBox = (ComboBox<Integer>) controller.getPane().getChildren().stream()
                     .filter(ComboBox.class::isInstance)
@@ -58,6 +60,38 @@ public class DisplaySettingsPaneControllerTest {
         }, Platform::runLater).get(5, TimeUnit.SECONDS);
 
         assertEquals(150, UiZoom.loadPercent(() -> prefs));
+    }
+
+    @Test
+    public void needsRestartOnlyWhenChangedToASizeThatIsNotInUse() throws Exception {
+        var prefs = new MemPrefs(null, "", new AtomicReference<>());
+
+        CompletableFuture.runAsync(() -> {
+            var controller = new DisplaySettingsPaneController(ResourceBundle.getBundle("i18n"), new EventBus(), () -> prefs, 100);
+            @SuppressWarnings("unchecked")
+            var comboBox = (ComboBox<Integer>) controller.getPane().getChildren().stream()
+                    .filter(ComboBox.class::isInstance)
+                    .findFirst()
+                    .orElseThrow();
+
+            controller.load();
+            controller.save();
+            assertEquals(OptionalInt.empty(), controller.getPercentNeedingRestart(), "unchanged");
+
+            controller.load();
+            comboBox.setValue(150);
+            controller.save();
+            assertEquals(OptionalInt.of(150), controller.getPercentNeedingRestart(), "changed");
+
+            controller.load();
+            controller.save();
+            assertEquals(OptionalInt.empty(), controller.getPercentNeedingRestart(), "already asked about");
+
+            controller.load();
+            comboBox.setValue(100);
+            controller.save();
+            assertEquals(OptionalInt.empty(), controller.getPercentNeedingRestart(), "back to the size in use");
+        }, Platform::runLater).get(5, TimeUnit.SECONDS);
     }
 
     /** Settings are saved one tab after the other, so an exception would skip the tabs after this one */
@@ -81,9 +115,10 @@ public class DisplaySettingsPaneControllerTest {
             eventBus.toObserverable().ofType(ShowNonfatalErrorAlert.class).subscribe(alerts::add);
 
             CompletableFuture.runAsync(() -> {
-                var controller = new DisplaySettingsPaneController(ResourceBundle.getBundle("i18n"), eventBus, store);
+                var controller = new DisplaySettingsPaneController(ResourceBundle.getBundle("i18n"), eventBus, store, 125);
                 controller.load();
                 controller.save();
+                assertTrue(controller.getPercentNeedingRestart().isEmpty());
             }, Platform::runLater).get(5, TimeUnit.SECONDS);
 
             assertEquals(1, alerts.size());

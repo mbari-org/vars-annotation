@@ -12,6 +12,8 @@ import org.mbari.vars.annotation.ui.mediaplayers.SettingsPane;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * @author Brian Schlining
@@ -22,9 +24,11 @@ public class PreferencesPaneController implements IPrefs {
     private TabPane root;
     private final UIToolBox toolBox;
     private final List<IPrefs> prefs = new ArrayList<>();
+    private final DisplaySettingsPaneController displaySettings;
 
     public PreferencesPaneController(UIToolBox toolBox) {
         this.toolBox = toolBox;
+        displaySettings = new DisplaySettingsPaneController(toolBox.getI18nBundle(), toolBox.getEventBus());
     }
 
     public TabPane getRoot() {
@@ -32,7 +36,7 @@ public class PreferencesPaneController implements IPrefs {
             root = new TabPane();
             root.setPrefSize(600, 600);
             addTab(RazielSettingsPaneController.newInstance());
-            addTab(new DisplaySettingsPaneController(toolBox.getI18nBundle(), toolBox.getEventBus()));
+            addTab(displaySettings);
 //            addTab(LocalizationSettingsPaneController.newInstance(toolBox));
             addTab(MLSettingsPaneController.newInstance());
             loadMediaControlsSettingsPanes();
@@ -75,6 +79,20 @@ public class PreferencesPaneController implements IPrefs {
     public void save() {
         getRoot(); // Loads preferences panes
         prefs.forEach(IPrefs::save);
+    }
+
+    @Override
+    public CompletableFuture<Void> saved() {
+        return CompletableFuture.allOf(prefs.stream()
+                .map(IPrefs::saved)
+                .toArray(CompletableFuture[]::new));
+    }
+
+    /**
+     * @return The interface size that was just saved, if it takes a restart to apply it
+     */
+    OptionalInt getInterfaceSizeNeedingRestart() {
+        return displaySettings.getPercentNeedingRestart();
     }
 
 }

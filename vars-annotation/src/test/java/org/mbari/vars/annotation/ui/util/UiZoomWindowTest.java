@@ -3,6 +3,7 @@ package org.mbari.vars.annotation.ui.util;
 import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
+import java.util.ResourceBundle;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -161,6 +163,63 @@ public class UiZoomWindowTest {
             assertTrue(zoomPane.getFactor() >= 1 && zoomPane.getFactor() < 1.5, "factor " + zoomPane.getFactor());
             assertTrue(dialog.getHeight() <= screenHeight, "height " + dialog.getHeight());
             dialog.hide();
+            return null;
+        });
+    }
+
+    /** The text of an alert wraps, so its height depends on its width */
+    @Test
+    public void buttonsOfAlertsAreVisible() {
+        var i18n = ResourceBundle.getBundle("i18n");
+        onFx(() -> {
+            Window.getWindows().removeListener(listener);
+            return null;
+        });
+        for (var percent : UiZoom.PRESETS) {
+            var zoomListener = new UiZoom(percent).windowListener();
+            var alert = onFx(() -> {
+                if (percent != UiZoom.DEFAULT_PERCENT) { // Nothing is installed at 100%
+                    Window.getWindows().addListener(zoomListener);
+                }
+                var a = new Alert(Alert.AlertType.CONFIRMATION, i18n.getString("display.zoom.restart.content.restart"),
+                        ButtonType.OK, ButtonType.CANCEL);
+                a.initOwner(stage);
+                a.setHeaderText(i18n.getString("display.zoom.restart.header"));
+                a.getDialogPane().getStylesheets().add(getClass().getResource("/css/annotation.css").toExternalForm());
+                a.show();
+                return a;
+            });
+            try {
+                assertContentsFit(alert, percent + "%");
+                onFx(() -> {
+                    alert.setContentText(i18n.getString("display.zoom.restart.content.unsaved.restart").repeat(2));
+                    JFXUtilities.fitHeight(alert.getDialogPane());
+                    return null;
+                });
+                assertContentsFit(alert, percent + "% with a longer text");
+            }
+            finally {
+                onFx(() -> {
+                    alert.close();
+                    Window.getWindows().removeListener(zoomListener);
+                    return null;
+                });
+            }
+        }
+    }
+
+    private static void assertContentsFit(Alert alert, String message) {
+        onFx(() -> null); // Let it be laid out
+        onFx(() -> {
+            var pane = alert.getDialogPane();
+            var scene = pane.getScene();
+            var button = pane.lookupButton(ButtonType.OK);
+            var bounds = button.localToScene(button.getBoundsInLocal());
+            var text = (Region) pane.lookup(".content");
+            var details = message + ": button " + bounds + " in a scene of " + scene.getWidth() + " x " + scene.getHeight()
+                    + ", text height " + text.getHeight() + " of " + text.prefHeight(text.getWidth());
+            assertTrue(bounds.getMaxY() <= scene.getHeight() + 1 && bounds.getMaxX() <= scene.getWidth() + 1, details);
+            assertTrue(text.getHeight() >= text.prefHeight(text.getWidth()) - 1, details);
             return null;
         });
     }

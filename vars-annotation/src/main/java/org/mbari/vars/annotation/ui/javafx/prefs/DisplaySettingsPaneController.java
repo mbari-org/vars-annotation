@@ -11,6 +11,7 @@ import org.mbari.vars.annotation.ui.mediaplayers.SettingsPane;
 import org.mbari.vars.annotation.ui.messages.ShowNonfatalErrorAlert;
 import org.mbari.vars.annotation.ui.util.UiZoom;
 
+import java.util.OptionalInt;
 import java.util.ResourceBundle;
 import java.util.function.Supplier;
 import java.util.prefs.BackingStoreException;
@@ -26,18 +27,22 @@ public class DisplaySettingsPaneController implements SettingsPane {
     private final ResourceBundle i18n;
     private final EventBus eventBus;
     private final Supplier<Preferences> prefs;
+    private final int runningPercent;
     private final GridPane root = new GridPane();
     private final ComboBox<Integer> zoomComboBox = new ComboBox<>();
+    private int loadedPercent;
+    private OptionalInt percentNeedingRestart = OptionalInt.empty();
 
     public DisplaySettingsPaneController(ResourceBundle i18n, EventBus eventBus) {
-        this(i18n, eventBus, UiZoom::preferences);
+        this(i18n, eventBus, UiZoom::preferences, UiZoom.current().percent());
     }
 
-    DisplaySettingsPaneController(ResourceBundle i18n, EventBus eventBus, Supplier<Preferences> prefs) {
+    DisplaySettingsPaneController(ResourceBundle i18n, EventBus eventBus, Supplier<Preferences> prefs, int runningPercent) {
         this.i18n = i18n;
         this.eventBus = eventBus;
         this.name = i18n.getString("display.name");
         this.prefs = prefs;
+        this.runningPercent = runningPercent;
 
         zoomComboBox.getItems().addAll(UiZoom.PRESETS);
         zoomComboBox.setConverter(new StringConverter<>() {
@@ -64,7 +69,9 @@ public class DisplaySettingsPaneController implements SettingsPane {
 
     @Override
     public void load() {
-        zoomComboBox.setValue(UiZoom.loadPercent(prefs));
+        loadedPercent = UiZoom.loadPercent(prefs);
+        percentNeedingRestart = OptionalInt.empty();
+        zoomComboBox.setValue(loadedPercent);
     }
 
     /**
@@ -73,12 +80,26 @@ public class DisplaySettingsPaneController implements SettingsPane {
     @Override
     public void save() {
         try {
-            UiZoom.savePercent(prefs, zoomComboBox.getValue());
+            int percent = zoomComboBox.getValue();
+            percentNeedingRestart = OptionalInt.empty();
+            UiZoom.savePercent(prefs, percent);
+            if (percent != loadedPercent && percent != runningPercent) {
+                percentNeedingRestart = OptionalInt.of(percent);
+            }
         }
         catch (BackingStoreException | RuntimeException e) {
             log.atWarn().withCause(e).log("Failed to save the interface size to preferences");
             eventBus.send(ShowNonfatalErrorAlert.from("display.zoom.save.error", e, i18n));
         }
+    }
+
+    /**
+     * @return The interface size that was just saved, if the user changed it to one that the app isn't
+     *      using yet. Empty if they left it alone, even if an earlier change is still waiting for a
+     *      restart, so they aren't asked about it every time they save other settings.
+     */
+    OptionalInt getPercentNeedingRestart() {
+        return percentNeedingRestart;
     }
 
     @Override

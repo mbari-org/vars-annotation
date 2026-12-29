@@ -21,13 +21,17 @@ import org.mbari.vars.annotation.ui.UIToolBox;
 import org.mbari.vars.annotation.ui.commands.CommandManager;
 import org.mbari.vars.annotation.ui.events.ForceRedrawEvent;
 import org.mbari.vars.annotation.ui.javafx.prefs.PreferencesDialogController;
+import org.mbari.vars.annotation.ui.messages.ExitAppMsg;
+import org.mbari.vars.annotation.ui.messages.ShowNonfatalErrorAlert;
 import org.mbari.vars.annotation.ui.javafx.splash.SplashMessage;
 import org.mbari.vars.annotation.ui.javafx.splash.SplashPreloader;
 import org.mbari.vars.annotation.ui.util.JFXUtilities;
 import org.mbari.vars.annotation.util.ActiveAppBeacon;
 import org.mbari.vars.annotation.util.ActiveAppPinger;
+import org.mbari.vars.annotation.util.AppRelauncher;
 
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Paths;
 import java.text.MessageFormat;
@@ -39,6 +43,8 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogManager;
 import java.util.logging.Logger;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 
 /**
  * This is the main entry point for the vars-annotation application
@@ -164,6 +170,11 @@ public class App extends Application {
                     });
                 });
 
+        toolBox.getEventBus()
+                .toObserverable()
+                .ofType(ExitAppMsg.class)
+                .subscribe(msg -> Platform.runLater(() -> exit(primaryStage, msg)));
+
         primaryStage.show();
 
         // If the configuration server couldn't be reached, every service is a no-op, so the
@@ -188,6 +199,41 @@ public class App extends Application {
         log.atInfo().log("Exiting VARS Annotation (status " + status + "): " + reason);
         Platform.exit();
         System.exit(status);
+    }
+
+    private void exit(Stage primaryStage, ExitAppMsg msg) {
+        JFXUtilities.saveStageSize(primaryStage, getClass());
+        if (msg.restart() && !relaunch()) {
+            return; // Keep running, the user can still quit
+        }
+        exit(0, msg.reason());
+    }
+
+    /**
+     * Starts another copy of the app, which takes over once this one exits.
+     * @return false if that failed. The user has been told.
+     */
+    private boolean relaunch() {
+        try {
+            // The new copy might read these before this one has exited, which is when they'd be written
+            Preferences.userNodeForPackage(getClass()).flush();
+        }
+        catch (BackingStoreException e) {
+            log.atWarn().withCause(e).log("Failed to save the window size before restarting");
+        }
+
+        // Otherwise the new copy finds this one and refuses to start
+        activeAppBeacon.kill();
+        try {
+            AppRelauncher.relaunch();
+            return true;
+        }
+        catch (IOException e) {
+            log.atError().withCause(e).log("Failed to restart");
+            activeAppBeacon = new ActiveAppBeacon(BEACON_PORTS, BEACON_MESSAGE);
+            toolBox.getEventBus().send(ShowNonfatalErrorAlert.from("app.restart.error", e, toolBox.getI18nBundle()));
+            return false;
+        }
     }
 
     private void showServiceConfigurationAlert(Stage primaryStage, ServiceConfigurationException e) {
