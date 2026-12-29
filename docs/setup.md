@@ -30,6 +30,10 @@ Click **Test** to verify the connection. If your dialog looks like the image bel
 
 ![Configuration Dialog Success](assets/images/ConfigServerDialogSuccess.png)
 
+## Display Configuration
+
+To make text, buttons, and the rest of the interface larger, open **Settings** and select the **Display** tab. See [display settings](display.md) for details.
+
 ## Video Player Configuration
 
 VARS communicates with external video players using [UDP](https://en.wikipedia.org/wiki/User_Datagram_Protocol). VARS and the video player must be configured to use the same UDP port number.
