@@ -170,6 +170,37 @@ public class UiZoomWindowTest {
         });
     }
 
+    @Test
+    public void dialogsAreReducedWithTheRestOfTheInterface() {
+        onFx(() -> {
+            Window.getWindows().removeListener(listener);
+            return null;
+        });
+        for (var percent : UiZoom.PRESETS.stream().filter(p -> p < UiZoom.DEFAULT_PERCENT).toList()) {
+            var zoomListener = new UiZoom(percent).windowListener();
+            var dialog = onFx(() -> {
+                Window.getWindows().addListener(zoomListener);
+                var d = dialog(100);
+                d.show();
+                return d;
+            });
+            try {
+                onFx(() -> {
+                    var zoomPane = (UiZoom.ZoomPane) dialog.getDialogPane().getScene().getRoot();
+                    assertEquals(percent / 100D, zoomPane.getFactor(), 0.001);
+                    return null;
+                });
+            }
+            finally {
+                onFx(() -> {
+                    dialog.hide();
+                    Window.getWindows().removeListener(zoomListener);
+                    return null;
+                });
+            }
+        }
+    }
+
     /** The text of an alert wraps, so its height depends on its width */
     @Test
     public void buttonsOfAlertsAreVisible() {

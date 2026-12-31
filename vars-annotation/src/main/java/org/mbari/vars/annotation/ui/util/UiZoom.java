@@ -28,7 +28,8 @@ import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 /**
- * Enlarges the whole user interface, for high-resolution monitors and for accessibility.
+ * Enlarges the whole user interface, for high-resolution monitors and for accessibility, or reduces
+ * it to fit more on a small screen.
  * <p>
  * {@link #install()} listens for windows being opened and puts the contents of each one inside a
  * node that scales it. Layouts, fonts, icons and the Swing table keep using their normal sizes, so
@@ -38,7 +39,7 @@ import java.util.prefs.Preferences;
  *     <li>Sizes of a window or of the screen are not zoomed but sizes of nodes are. Multiply a
  *     node's size by {@link #factor()} before mixing the two.</li>
  *     <li>Popups are windows of their own that JavaFX sizes from their contents, so they can't be
- *     wrapped. Their text is enlarged with CSS instead.</li>
+ *     wrapped. Their text is resized with CSS instead.</li>
  * </ul>
  * The setting is stored in the local Java preferences, not the user's remote ones, because the right
  * size depends on the monitor. It's read once, so a change takes effect the next time the app starts.
@@ -47,7 +48,7 @@ import java.util.prefs.Preferences;
 public record UiZoom(int percent) {
 
     public static final int DEFAULT_PERCENT = 100;
-    public static final List<Integer> PRESETS = List.of(DEFAULT_PERCENT, 110, 125, 150, 175, 200);
+    public static final List<Integer> PRESETS = List.of(75, 90, DEFAULT_PERCENT, 110, 125, 150, 175, 200);
     public static final String PREF_KEY = "ui-zoom-percent";
 
     /**
@@ -197,7 +198,8 @@ public record UiZoom(int percent) {
 
     /**
      * A dialog can't always be resized, so one that's too large for the screen would have buttons that
-     * can't be reached. Zoom it less instead.
+     * can't be reached. Enlarge it less instead, but don't go below its normal size
+     * unless that's what the user chose.
      */
     private double factorThatFits(ZoomPane zoomPane, Screen screen) {
         zoomPane.applyCss();
@@ -206,7 +208,7 @@ public record UiZoom(int percent) {
         var width = zoomPane.content.prefWidth(-1);
         var height = zoomPane.content.prefHeight(width);
         var largest = Math.min(bounds.getWidth() / width, (bounds.getHeight() - titleBar) / height);
-        return Math.max(1, Math.min(factor(), largest));
+        return Math.min(factor(), Math.max(1, largest));
     }
 
     private static Screen screenOf(Stage stage) {
@@ -245,7 +247,7 @@ public record UiZoom(int percent) {
     }
 
     /**
-     * A combo box makes its popup as wide as itself, but doesn't know that it's shown enlarged
+     * A combo box makes its popup as wide as itself, but doesn't know that it's shown zoomed
      */
     private void widenComboBoxPopup(PopupControl popup) {
         if (popup.getStyleableParent() instanceof ComboBoxBase<?> comboBox
@@ -289,7 +291,7 @@ public record UiZoom(int percent) {
     }
 
     /**
-     * Shows its content enlarged. The content is laid out in the space that's left at its normal size.
+     * Shows its content zoomed. The content is laid out in the space that's available at its normal size.
      */
     static final class ZoomPane extends Region {
         private static final String ROOT_STYLE_CLASS = "root";
@@ -361,12 +363,17 @@ public record UiZoom(int percent) {
         protected void layoutChildren() {
             var height = getHeight() / getFactor();
             if (content instanceof DialogPane dialogPane) {
-                // It grows to the height of its scene, which is zoomed, so its buttons would end up below
-                // the window. Only limited during layout, or it couldn't ask for more height later.
+                // It resizes itself to the height of its scene, which is zoomed. If enlarged, its buttons
+                // would end up below the window. If reduced, its text would be cut off. Only limited
+                // during layout, or it couldn't ask for another height later.
+                var width = getWidth() / getFactor();
+                var minHeight = dialogPane.getMinHeight();
                 var maxHeight = dialogPane.getMaxHeight();
+                dialogPane.setMinHeight(Math.max(dialogPane.minHeight(width), height));
                 dialogPane.setMaxHeight(height);
-                dialogPane.resizeRelocate(0, 0, getWidth() / getFactor(), height);
+                dialogPane.resizeRelocate(0, 0, width, height);
                 dialogPane.layout();
+                dialogPane.setMinHeight(minHeight);
                 dialogPane.setMaxHeight(maxHeight);
             }
             else {

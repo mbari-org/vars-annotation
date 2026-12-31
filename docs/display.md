@@ -1,12 +1,12 @@
 # VARS Annotation Display Settings
 
-If text and buttons in VARS Annotation are too small to read comfortably, for example on a high-resolution monitor, you can enlarge the whole interface with the **Interface size** setting. It enlarges the text, buttons, icons, and annotation table in every VARS window.
+If text and buttons in VARS Annotation are too small to read comfortably, for example on a high-resolution monitor, you can enlarge the whole interface with the **Interface size** setting. You can also reduce it to fit more on a small screen. The setting changes the size of the text, buttons, icons, and annotation table in every VARS window.
 
 ## Change the interface size
 
 1. Click the settings button (the gear icon in the toolbar) to open the **Preferences** dialog.
 2. Select the **Display** tab.
-3. Choose an **Interface size**: 100% (the normal size), 110%, 125%, 150%, 175%, or 200%.
+3. Choose an **Interface size**: 75%, 90%, 100% (the normal size), 110%, 125%, 150%, 175%, or 200%.
 
     ![Display tab with the Interface size list open](assets/images/display-prefs.png)
 

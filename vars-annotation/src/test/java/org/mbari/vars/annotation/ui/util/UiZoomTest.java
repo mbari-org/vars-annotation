@@ -28,7 +28,7 @@ public class UiZoomTest {
 
     @Test
     public void unusableStoredValuesFallBackTo100() {
-        for (var value : new String[] {"", "abc", "1.5", "0", "-150", "99", "201", "99999999999"}) {
+        for (var value : new String[] {"", "abc", "1.5", "0", "-150", "50", "99", "201", "99999999999"}) {
             prefs.put(UiZoom.PREF_KEY, value);
             assertEquals(100, UiZoom.loadPercent(() -> prefs), "stored value '" + value + "'");
         }
@@ -55,6 +55,7 @@ public class UiZoomTest {
 
     @Test
     public void renderScaleIsLimitedButNeverBelowTheMonitors() {
+        assertEquals(1, UiZoom.renderScale(1, 0.75));
         assertEquals(1.5, UiZoom.renderScale(1, 1.5));
         assertEquals(2, UiZoom.renderScale(1, 2));
         assertEquals(3, UiZoom.renderScale(2, 2));
